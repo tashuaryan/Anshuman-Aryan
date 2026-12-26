@@ -10,6 +10,9 @@ function friendlyAuthError(message) {
   if (/invalid login credentials/i.test(m)) return 'Incorrect email/phone or password. Please try again.'
   if (/email not confirmed/i.test(m)) return 'Please confirm your email address before signing in.'
   if (/phone not confirmed/i.test(m)) return 'This phone number is not confirmed yet.'
+  if (/signups? not allowed|user not found/i.test(m)) {
+    return 'No account is linked to this phone number. Use the phone number linked to the admin account, or sign in with email.'
+  }
   if (/sms|twilio|provider|phone.*(disabled|not enabled)/i.test(m)) {
     return 'Could not sign in with this phone number. Use the phone number linked to the admin account, or sign in with email instead.'
   }
@@ -79,7 +82,10 @@ export default function Login() {
     setBusy(true)
     setError('')
     setNotice('')
-    const { error: err } = await supabase.auth.signInWithOtp({ phone: normalized })
+    const { error: err } = await supabase.auth.signInWithOtp({
+      phone: normalized,
+      options: { shouldCreateUser: false },
+    })
     setBusy(false)
     if (err) {
       setError(friendlyAuthError(err.message))
@@ -234,7 +240,7 @@ export default function Login() {
                   className={inputClass}
                 />
                 <span className="mt-1.5 block text-xs text-ink/45">
-                  Use international format beginning with + and country code.
+                  International format with + and country code; a 10-digit Indian number is accepted too.
                 </span>
               </label>
 

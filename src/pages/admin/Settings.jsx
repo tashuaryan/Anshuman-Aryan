@@ -92,7 +92,7 @@ export default function Settings() {
     e.preventDefault()
     const normalized = normalizePhone(phone)
     if (!/^\+\d{8,15}$/.test(normalized)) {
-      return setPhoneError('Enter a phone number in international format, e.g. +919876543210.')
+      return setPhoneError('Enter a valid phone number, e.g. +919876543210.')
     }
     setPhoneBusy(true)
     setPhoneError('')
