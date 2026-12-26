@@ -4,7 +4,10 @@ import DOMPurify from 'dompurify'
 import { useReducedMotion } from 'motion/react'
 import { supabase } from '../../lib/supabase'
 import { formatDate } from '../../lib/utils'
+import { useCategories } from '../../hooks/useCategories'
 import Icon from '../Icons'
+import BookmarkButton from '../BookmarkButton'
+import ArticleConnectors from '../ArticleConnectors'
 import { Eyebrow, SectionHead } from './EditorialUI'
 
 const PER_PAGE = 6
@@ -14,12 +17,14 @@ const FALLBACK_IMAGES = [
   '/images/work-screen.jpg',
   '/images/desk-alt.jpg',
 ]
-const EDITION_DATE = new Date().toLocaleDateString('en-US', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
+function getEditionDate() {
+  return new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
 
 function chunkArticles(list) {
   const pages = []
@@ -37,13 +42,28 @@ function storyLabel(article) {
   return article.subcategory || article.category || 'Edition'
 }
 
-function Masthead({ siteName, compact = false }) {
+function getIssueNumber(totalArticles) {
+  const count = Math.max(1, Number(totalArticles) || 1)
+  return String(count).padStart(2, '0')
+}
+
+function readFontPref() {
+  try {
+    const value = localStorage.getItem('aa:reader-font-size')
+    return value === 'sm' || value === 'lg' ? value : 'md'
+  } catch {
+    return 'md'
+  }
+}
+
+function Masthead({ siteName, sectionLabel = 'All sections', issueNumber = '01', compact = false }) {
+  const editionDate = useMemo(() => getEditionDate(), [])
   return (
     <header className={compact ? 'mb-6' : 'mb-8'}>
       <div className="np-rule-light flex flex-wrap items-center justify-between gap-2 pb-2 text-[9px] uppercase tracking-[0.22em]">
-        <span>Vol. I · No. 01</span>
-        <span>Sports &amp; Screen ·Daily Edition</span>
-        <span>{EDITION_DATE}</span>
+        <span>Vol. I · No. {issueNumber}</span>
+        <span>{sectionLabel} · Daily Edition</span>
+        <span>{editionDate}</span>
       </div>
       <div className="py-4 text-center sm:py-5">
         <p className="text-[9px] uppercase tracking-[0.35em]">The written edition of</p>
@@ -53,7 +73,7 @@ function Masthead({ siteName, compact = false }) {
       </div>
       <div className="np-double-rule" />
       <div className="np-rule-light mt-1.5 flex flex-wrap items-center justify-between gap-2 pb-3 text-[9px] uppercase tracking-[0.22em]">
-        <span>Stories from the stadium and the screen</span>
+        <span>Dispatches &amp; essays from {sectionLabel}</span>
         <span>Price: A quiet moment</span>
       </div>
     </header>
@@ -123,9 +143,51 @@ function LeadStory({ article, index, onOpen }) {
   )
 }
 
-function SmallerStory({ article, index, onOpen }) {
+function SmallerStory({ article, index, onOpen, layout = 'grid', className = '' }) {
+  if (layout === 'wide') {
+    return (
+      <article className={`np-rule-light pt-6 ${className}`}>
+        <div className="grid items-start gap-6 md:grid-cols-[0.42fr_0.58fr]">
+          <button
+            type="button"
+            onClick={() => onOpen(article)}
+            className="block w-full text-left"
+            aria-label={`Read ${article.title}`}
+          >
+            <img
+              src={imageFor(article, index + 1)}
+              alt=""
+              loading="lazy"
+              className="np-photo aspect-[16/10] w-full border border-[#141414]/25 object-cover"
+            />
+          </button>
+          <div>
+            <p className="text-[9px] uppercase tracking-[0.22em]">{storyLabel(article)}</p>
+            <button
+              type="button"
+              onClick={() => onOpen(article)}
+              className="mt-2 block text-left transition-opacity hover:opacity-70"
+            >
+              <h4 className="font-display text-2xl font-bold leading-[1.1] sm:text-3xl">{article.title}</h4>
+            </button>
+            <p className="np-justify np-dropcap mt-3 text-[13.5px] leading-[1.6]">
+              {article.summary || 'Turn to the full story for the complete report from our desk.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpen(article)}
+              className="mt-3 text-[9px] font-bold uppercase tracking-[0.2em] underline underline-offset-4 transition-opacity hover:opacity-65"
+            >
+              Continue reading →
+            </button>
+          </div>
+        </div>
+      </article>
+    )
+  }
+
   return (
-    <article className="np-rule-light mb-5 pb-5 last:mb-0 last:pb-0">
+    <article className={`flex h-full flex-col ${className}`}>
       <p className="text-[9px] uppercase tracking-[0.22em]">{storyLabel(article)}</p>
       <button
         type="button"
@@ -148,7 +210,7 @@ function SmallerStory({ article, index, onOpen }) {
       <button
         type="button"
         onClick={() => onOpen(article)}
-        className="text-[9px] font-bold uppercase tracking-[0.2em] underline underline-offset-4 transition-opacity hover:opacity-65"
+        className="mt-auto self-start text-[9px] font-bold uppercase tracking-[0.2em] underline underline-offset-4 transition-opacity hover:opacity-65"
       >
         Continue reading →
       </button>
@@ -156,26 +218,105 @@ function SmallerStory({ article, index, onOpen }) {
   )
 }
 
-function NewspaperSheet({ items, startIndex, siteName, pageIndex, pageCount, onOpen, onCornerClick, showCorner, turning }) {
+function BalancedStories({ rest, startIndex, onOpen }) {
+  // Choose a balanced broadsheet layout for every partly filled page (1–5 smaller stories).
+  if (rest.length === 1) {
+    return <SmallerStory article={rest[0]} index={startIndex + 1} onOpen={onOpen} layout="wide" className="mt-6" />
+  }
+
+  if (rest.length === 2) {
+    return (
+      <div className="np-rule-light mt-6 grid gap-6 pt-6 md:grid-cols-2 md:gap-0 md:divide-x md:divide-[#141414]/25">
+        {rest.map((article, i) => (
+          <SmallerStory
+            key={article.id}
+            article={article}
+            index={startIndex + i + 1}
+            onOpen={onOpen}
+            className={`border-b border-[#141414]/20 pb-6 last:border-b-0 last:pb-0 md:border-b-0 md:pb-0 ${
+              i === 0 ? 'md:pr-7' : 'md:pl-7'
+            }`}
+          />
+        ))}
+      </div>
+    )
+  }
+
+  if (rest.length === 3) {
+    return (
+      <div className="np-rule-light mt-6 grid gap-6 pt-6 md:grid-cols-3 md:gap-0 md:divide-x md:divide-[#141414]/25">
+        {rest.map((article, i) => (
+          <SmallerStory
+            key={article.id}
+            article={article}
+            index={startIndex + i + 1}
+            onOpen={onOpen}
+            className={`border-b border-[#141414]/20 pb-6 last:border-b-0 last:pb-0 md:border-b-0 md:pb-0 ${
+              i === 0 ? 'md:pr-6' : i === 2 ? 'md:pl-6' : 'md:px-6'
+            }`}
+          />
+        ))}
+      </div>
+    )
+  }
+
+  // 4 smaller stories -> balanced 2x2 grid; 5 smaller stories -> 2-column row over 3-column row.
+  const topRow = rest.slice(0, 2)
+  const bottomRow = rest.slice(2)
+
+  return (
+    <div className="mt-6 space-y-6">
+      <div className="np-rule-light grid gap-6 pt-6 md:grid-cols-2 md:gap-0 md:divide-x md:divide-[#141414]/25">
+        {topRow.map((article, i) => (
+          <SmallerStory
+            key={article.id}
+            article={article}
+            index={startIndex + i + 1}
+            onOpen={onOpen}
+            className={`border-b border-[#141414]/20 pb-6 last:border-b-0 last:pb-0 md:border-b-0 md:pb-0 ${
+              i === 0 ? 'md:pr-7' : 'md:pl-7'
+            }`}
+          />
+        ))}
+      </div>
+      <div
+        className={`np-rule-light grid gap-6 pt-6 md:gap-0 md:divide-x md:divide-[#141414]/25 ${
+          bottomRow.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
+        }`}
+      >
+        {bottomRow.map((article, i) => (
+          <SmallerStory
+            key={article.id}
+            article={article}
+            index={startIndex + i + 3}
+            onOpen={onOpen}
+            className={`border-b border-[#141414]/20 pb-6 last:border-b-0 last:pb-0 md:border-b-0 md:pb-0 ${
+              bottomRow.length === 3
+                ? i === 0
+                  ? 'md:pr-6'
+                  : i === 2
+                    ? 'md:pl-6'
+                    : 'md:px-6'
+                : i === 0
+                  ? 'md:pr-7'
+                  : 'md:pl-7'
+            }`}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function NewspaperSheet({ items, startIndex, siteName, sectionLabel, issueNumber, pageIndex, pageCount, onOpen, onCornerClick, showCorner, turning }) {
   const [lead, ...rest] = items
   return (
     <div className="newsprint relative border border-[#141414]/25 px-5 py-6 shadow-[0_2px_10px_rgba(0,0,0,0.12)] sm:px-8 sm:py-8 md:px-10 md:py-10">
-      <Masthead siteName={siteName} />
+      <Masthead siteName={siteName} sectionLabel={sectionLabel} issueNumber={issueNumber} />
 
       {lead && <LeadStory article={lead} index={startIndex} onOpen={onOpen} />}
 
-      {rest.length > 0 && (
-        <div className="np-columns mt-6" style={{ columnFill: 'balance' }}>
-          {rest.map((article, i) => (
-            <SmallerStory
-              key={article.id}
-              article={article}
-              index={startIndex + i + 1}
-              onOpen={onOpen}
-            />
-          ))}
-        </div>
-      )}
+      {rest.length > 0 && <BalancedStories rest={rest} startIndex={startIndex} onOpen={onOpen} />}
 
       <footer className="np-double-rule mt-8 flex flex-wrap items-center justify-between gap-2 pt-3 text-[9px] uppercase tracking-[0.24em]">
         <span>Printed in the quiet hours</span>
@@ -191,7 +332,7 @@ function NewspaperSheet({ items, startIndex, siteName, pageIndex, pageCount, onO
           onClick={onCornerClick}
           disabled={turning}
           aria-label="Turn to next page"
-          className="np-turn-corner group absolute right-0 top-0 z-20 h-16 w-16 sm:h-20 sm:w-20"
+          className="np-turn-corner group absolute right-0 top-0 z-20 h-12 w-12 sm:h-20 sm:w-20"
         >
           <span className="np-turn-corner-fold" aria-hidden="true" />
           <span className="absolute bottom-1.5 right-2 text-[8px] font-bold uppercase tracking-[0.12em] opacity-60 transition-opacity group-hover:opacity-100">
@@ -203,12 +344,29 @@ function NewspaperSheet({ items, startIndex, siteName, pageIndex, pageCount, onO
   )
 }
 
-function ArticleSheet({ article, pageIndex, onClose }) {
+function ArticleSheet({ article, pageIndex, sectionLabel, issueNumber, onClose, bookmarkControl }) {
   const cleanHtml = DOMPurify.sanitize(article.content || '')
+  const [fontSize, setFontSize] = useState(() => readFontPref())
+  const sizeClass =
+    fontSize === 'sm'
+      ? '!text-[13.5px] !leading-[1.7]'
+      : fontSize === 'lg'
+        ? '!text-[17.5px] !leading-[1.85]'
+        : '!text-[15px] !leading-[1.75]'
+
+  function changeSize(next) {
+    setFontSize(next)
+    try {
+      localStorage.setItem('aa:reader-font-size', next)
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   return (
-    <div className="newsprint border border-[#141414]/25 px-5 py-6 shadow-[0_2px_10px_rgba(0,0,0,0.12)] sm:px-8 sm:py-8 md:px-10 md:py-10">
-      <Masthead siteName="The Reading Room" compact />
-      <div className="np-rule-light flex flex-wrap items-center justify-between gap-3 pb-4 text-[10px] uppercase tracking-[0.22em]">
+    <div className="newsprint print-article border border-[#141414]/25 px-5 py-6 shadow-[0_2px_10px_rgba(0,0,0,0.12)] sm:px-8 sm:py-8 md:px-10 md:py-10">
+      <Masthead siteName="The Reading Room" sectionLabel={sectionLabel} issueNumber={issueNumber} compact />
+      <div className="np-rule-light no-print flex flex-wrap items-center justify-between gap-3 pb-4 text-[10px] uppercase tracking-[0.22em]">
         <button
           type="button"
           onClick={onClose}
@@ -216,7 +374,31 @@ function ArticleSheet({ article, pageIndex, onClose }) {
         >
           <Icon name="arrowLeft" size={14} strokeWidth={1.8} /> Back to Page {pageIndex + 1}
         </button>
-        <span>{storyLabel(article)}</span>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="inline-flex items-center border border-[#141414]/30" role="group" aria-label="Text size">
+            {['sm', 'md', 'lg'].map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => changeSize(sz)}
+                aria-pressed={fontSize === sz}
+                className={`px-2 py-1 text-[9px] font-bold uppercase ${
+                  fontSize === sz ? 'bg-[#141414] text-[#f1eee6]' : 'text-[#141414]/70 hover:bg-[#141414]/10'
+                }`}
+              >
+                {sz === 'sm' ? 'S' : sz === 'lg' ? 'L' : 'M'}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 font-bold transition-opacity hover:opacity-65"
+          >
+            <Icon name="printer" size={13} strokeWidth={1.7} /> Print
+          </button>
+          <span>{storyLabel(article)}</span>
+        </div>
       </div>
 
       <article className="mx-auto max-w-4xl py-8">
@@ -229,6 +411,15 @@ function ArticleSheet({ article, pageIndex, onClose }) {
           {article.reading_minutes ? ` · ${article.reading_minutes} min read` : ''}
         </p>
         <div className="np-double-rule my-5" />
+
+        {article.audio_url && (
+          <div className="no-print mb-6 border border-[#141414]/25 bg-[#e9e5db] px-4 py-3">
+            <p className="mb-2 inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.22em]">
+              <Icon name="headphones" size={13} strokeWidth={1.7} /> Listen to this story
+            </p>
+            <audio controls preload="none" src={article.audio_url} className="w-full" />
+          </div>
+        )}
 
         {article.image_url && (
           <figure className="mb-6">
@@ -250,11 +441,13 @@ function ArticleSheet({ article, pageIndex, onClose }) {
         )}
 
         <div
-          className="newsprint np-justify article-content np-columns text-[15px] leading-[1.75]"
+          className={`newsprint np-justify article-content np-columns ${sizeClass}`}
           dangerouslySetInnerHTML={{ __html: cleanHtml }}
         />
 
-        <div className="np-rule-light mt-10 flex flex-wrap items-center justify-between gap-3 pt-4 text-[10px] uppercase tracking-[0.2em]">
+        <ArticleConnectors links={article.social_links} variant="newsprint" />
+
+        <div className="np-rule-light no-print mt-10 flex flex-wrap items-center justify-between gap-3 pt-4 text-[10px] uppercase tracking-[0.2em]">
           <button
             type="button"
             onClick={onClose}
@@ -262,12 +455,15 @@ function ArticleSheet({ article, pageIndex, onClose }) {
           >
             <Icon name="arrowLeft" size={14} strokeWidth={1.8} /> Return to Page {pageIndex + 1}
           </button>
-          <Link
-            to={`/article/${article.slug}`}
-            className="border-b border-[#141414] pb-0.5 font-bold transition-opacity hover:opacity-65"
-          >
-            Open standalone page →
-          </Link>
+          <div className="flex flex-wrap items-center gap-5">
+            {bookmarkControl}
+            <Link
+              to={`/article/${article.slug}`}
+              className="border-b border-[#141414] pb-0.5 font-bold transition-opacity hover:opacity-65"
+            >
+              Open standalone page →
+            </Link>
+          </div>
         </div>
       </article>
     </div>
@@ -276,7 +472,9 @@ function ArticleSheet({ article, pageIndex, onClose }) {
 
 export default function Newspaper({ articles = [], siteName, loading, error }) {
   const reduceMotion = useReducedMotion()
-  const pages = useMemo(() => chunkArticles(articles), [articles])
+  const { categories } = useCategories()
+  const [section, setSection] = useState('all')
+  const [searchQuery, setSearchQuery] = useState('')
   const [pageIndex, setPageIndex] = useState(0)
   const [turn, setTurn] = useState(null)
   const [openArticle, setOpenArticle] = useState(null)
@@ -284,8 +482,37 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
   const touchStart = useRef(null)
   const swiped = useRef(false)
 
+  const sections = useMemo(
+    () => [{ slug: 'all', name: 'All' }, ...categories],
+    [categories]
+  )
+  const issueNumber = useMemo(() => getIssueNumber(articles.length), [articles.length])
+  const visibleArticles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return articles.filter((a) => {
+      if (section !== 'all' && String(a.category || '').toLowerCase() !== section) return false
+      if (!q) return true
+      return (
+        String(a.title || '').toLowerCase().includes(q) ||
+        String(a.summary || '').toLowerCase().includes(q) ||
+        String(a.subcategory || '').toLowerCase().includes(q)
+      )
+    })
+  }, [articles, section, searchQuery])
+  const pages = useMemo(() => chunkArticles(visibleArticles), [visibleArticles])
+  const activeSection = sections.find((s) => s.slug === section)
+  const sectionLabel = section === 'all' ? 'All Sections' : activeSection?.name || section
+
   const safeIndex = Math.min(pageIndex, Math.max(0, pages.length - 1))
   const isTurning = Boolean(turn)
+
+  function selectSection(slug) {
+    if (slug === section) return
+    setSection(slug)
+    setPageIndex(0)
+    setTurn(null)
+    setOpenArticle(null)
+  }
 
   const turnPage = useCallback(
     (step) => {
@@ -346,9 +573,60 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
             className="max-w-xl"
           />
           <p className="max-w-sm text-sm leading-relaxed text-charcoal/70">
-            Every story, set in black and white like a printed broadsheet. Turn the page, or open an
-            article to read it in the same edition.
+            Every story, set in black and white like a printed broadsheet. Choose a section below,
+            turn the page, or open an article to read it in the same edition.
           </p>
+        </div>
+
+        {/* Newspaper subsections + subtle archive search */}
+        <div className="no-print mb-6 flex flex-col gap-3 border-y border-[#141414]/25 py-3 md:flex-row md:items-center md:justify-between">
+          <div
+            role="tablist"
+            aria-label="Article sections"
+            className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:px-0"
+          >
+            {sections.map((s) => {
+              const count =
+                s.slug === 'all'
+                  ? articles.length
+                  : articles.filter((a) => String(a.category || '').toLowerCase() === s.slug).length
+              const selected = s.slug === section
+              return (
+                <button
+                  key={s.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => selectSection(s.slug)}
+                  className={`shrink-0 border px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] transition-colors ${
+                    selected
+                      ? 'border-[#141414] bg-[#141414] text-[#f1eee6]'
+                      : 'border-[#141414]/30 bg-transparent text-[#141414] hover:border-[#141414] hover:bg-[#141414]/5'
+                  }`}
+                >
+                  {s.name}
+                  <span className={`ml-2 text-[9px] font-normal ${selected ? 'text-[#f1eee6]/65' : 'text-[#141414]/50'}`}>
+                    {count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <label className="relative flex w-full items-center md:w-64">
+            <span className="sr-only">Search edition</span>
+            <Icon name="search" size={14} className="pointer-events-none absolute left-3 text-[#141414]/55" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setPageIndex(0)
+                setTurn(null)
+              }}
+              placeholder="Search archive…"
+              className="w-full border border-[#141414]/30 bg-[#f8f6f1]/70 py-2 pl-9 pr-3 text-xs text-[#141414] outline-none placeholder:text-[#141414]/45 focus:border-[#141414]"
+            />
+          </label>
         </div>
 
         {loading && (
@@ -363,9 +641,13 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
         )}
         {!loading && !error && pages.length === 0 && (
           <div className="newsprint border border-[#141414]/25 px-8 py-16 text-center">
-            <Eyebrow>No stories yet</Eyebrow>
-            <p className="mt-3 font-display text-3xl">The presses are resting.</p>
-            <p className="mt-2 text-sm">New writing will appear here as soon as it is published.</p>
+            <Eyebrow>{section === 'all' ? 'No stories yet' : `${sectionLabel} edition`}</Eyebrow>
+            <p className="mt-3 font-display text-3xl">No stories in this section yet.</p>
+            <p className="mt-2 text-sm">
+              {section === 'all'
+                ? 'New writing will appear here as soon as it is published.'
+                : 'Choose All for the full edition, or check back after the next publication.'}
+            </p>
           </div>
         )}
 
@@ -380,7 +662,16 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
         {!loading && !error && pages.length > 0 && (
           <>
             {openArticle ? (
-              <ArticleSheet article={openArticle} pageIndex={safeIndex} onClose={() => setOpenArticle(null)} />
+              <ArticleSheet
+                article={openArticle}
+                pageIndex={safeIndex}
+                sectionLabel={sectionLabel}
+                issueNumber={issueNumber}
+                onClose={() => setOpenArticle(null)}
+                bookmarkControl={
+                  <BookmarkButton articleId={openArticle.id} variant="newsprint" />
+                }
+              />
             ) : (
               <div
                 className="np-stage"
@@ -394,6 +685,8 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
                     items={pages[turn ? turn.to : safeIndex]}
                     startIndex={(turn ? turn.to : safeIndex) * PER_PAGE}
                     siteName={siteName}
+                    sectionLabel={sectionLabel}
+                    issueNumber={issueNumber}
                     pageIndex={turn ? turn.to : safeIndex}
                     pageCount={pages.length}
                     onOpen={openStory}
@@ -417,6 +710,8 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
                         items={pages[turn.kind === 'next' ? turn.from : turn.to]}
                         startIndex={(turn.kind === 'next' ? turn.from : turn.to) * PER_PAGE}
                         siteName={siteName}
+                        sectionLabel={sectionLabel}
+                        issueNumber={issueNumber}
                         pageIndex={turn.kind === 'next' ? turn.from : turn.to}
                         pageCount={pages.length}
                         onOpen={() => {}}

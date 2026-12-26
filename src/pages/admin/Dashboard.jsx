@@ -12,6 +12,7 @@ const quickActions = [
   { to: '/admin/site', title: 'Edit site content', copy: 'Hero, about page, footer, contact and SEO defaults.' },
   { to: '/admin/portfolio', title: 'Manage portfolio', copy: 'Experience, skills, education, travel and song of the day.' },
   { to: '/admin/categories', title: 'Categories', copy: 'Add sections and sub-topics shown across the site.' },
+  { to: '/admin/readers', title: 'Readers & subscribers', copy: 'Optional accounts, newsletter signups and saved stories.' },
   { to: '/admin/media', title: 'Media library', copy: 'Upload, reuse and organise images.' },
   { to: '/admin/settings', title: 'Account & security', copy: 'Profile, password, email and phone sign-in.' },
 ]
@@ -25,6 +26,7 @@ function statusTone(status) {
 export default function Dashboard() {
   const { profile, user } = useAuth()
   const [articles, setArticles] = useState([])
+  const [audience, setAudience] = useState({ readers: 0, subscribers: 0, bookmarks: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -33,13 +35,23 @@ export default function Dashboard() {
   useEffect(() => {
     let cancelled = false
     async function load() {
-      const { data, error: err } = await supabase
-        .from('articles')
-        .select('id, title, slug, category, subcategory, published, published_at, updated_at, created_at, view_count, image_url')
-        .order('updated_at', { ascending: false, nullsFirst: false })
+      const [artRes, profilesRes, subsRes, bookmarksRes] = await Promise.all([
+        supabase
+          .from('articles')
+          .select('id, title, slug, category, subcategory, published, published_at, updated_at, created_at, view_count, image_url')
+          .order('updated_at', { ascending: false, nullsFirst: false }),
+        supabase.from('profiles').select('id', { count: 'exact', head: true }).neq('role', 'admin'),
+        supabase.from('newsletter_subscribers').select('id', { count: 'exact', head: true }),
+        supabase.from('bookmarks').select('id', { count: 'exact', head: true }),
+      ])
       if (cancelled) return
-      if (err) setError(err.message)
-      else setArticles(data || [])
+      if (artRes.error) setError(artRes.error.message)
+      else setArticles(artRes.data || [])
+      setAudience({
+        readers: profilesRes.count || 0,
+        subscribers: subsRes.count || 0,
+        bookmarks: bookmarksRes.count || 0,
+      })
       setLoading(false)
     }
     load()
@@ -89,13 +101,16 @@ export default function Dashboard() {
         <PageLoader label="Loading dashboard…" />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { label: 'Total articles', value: stats.total },
               { label: 'Published', value: stats.published },
               { label: 'Drafts', value: stats.draft },
               { label: 'Scheduled', value: stats.scheduled },
               { label: 'Total views', value: stats.views.toLocaleString('en-IN') },
+              { label: 'Readers', value: audience.readers },
+              { label: 'Subscribers', value: audience.subscribers },
+              { label: 'Saved stories', value: audience.bookmarks },
             ].map((s) => (
               <div key={s.label} className="rounded-md border border-ink/10 bg-white px-5 py-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/45">{s.label}</p>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -23,11 +23,20 @@ export default function Articles() {
   const { user } = useAuth()
   const toast = useToast()
   const { categories } = useCategories({ includeInactive: true })
+  const [searchParams, setSearchParams] = useSearchParams()
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const initialStatus = searchParams.get('status')
+  const statusFilter =
+    initialStatus === 'draft' ||
+    initialStatus === 'published' ||
+    initialStatus === 'scheduled' ||
+    initialStatus === 'unpublished'
+      ? initialStatus
+      : 'all'
+  const featuredOnly = searchParams.get('featured') === '1'
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [busyId, setBusyId] = useState(null)
 
@@ -62,11 +71,16 @@ export default function Articles() {
     const q = query.trim().toLowerCase()
     return articles.filter((a) => {
       if (q && !a.title.toLowerCase().includes(q) && !a.slug.toLowerCase().includes(q)) return false
-      if (statusFilter !== 'all' && articleStatus(a) !== statusFilter) return false
+      if (statusFilter === 'unpublished') {
+        if (articleStatus(a) === 'published') return false
+      } else if (statusFilter !== 'all' && articleStatus(a) !== statusFilter) {
+        return false
+      }
+      if (featuredOnly && !a.featured) return false
       if (categoryFilter !== 'all' && a.category !== categoryFilter) return false
       return true
     })
-  }, [articles, query, statusFilter, categoryFilter])
+  }, [articles, query, statusFilter, featuredOnly, categoryFilter])
 
   const categoryNames = useMemo(() => {
     const map = new Map(categories.map((c) => [c.slug, c.name]))
@@ -164,7 +178,7 @@ export default function Articles() {
         }
       />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_1fr_auto_1fr_auto]">
         <input
           type="search"
           placeholder="Search title or slug…"
@@ -175,15 +189,35 @@ export default function Articles() {
         />
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            const next = new URLSearchParams(searchParams)
+            if (e.target.value === 'all') next.delete('status')
+            else next.set('status', e.target.value)
+            setSearchParams(next, { replace: true })
+          }}
           className={inputClass + ' mt-0'}
           aria-label="Filter by status"
         >
           <option value="all">All statuses</option>
           <option value="published">Published</option>
-          <option value="draft">Drafts</option>
-          <option value="scheduled">Scheduled</option>
+          <option value="unpublished">Drafts &amp; scheduled</option>
+          <option value="draft">Drafts only</option>
+          <option value="scheduled">Scheduled only</option>
         </select>
+        <label className="flex items-center gap-2 self-center whitespace-nowrap text-xs font-medium uppercase tracking-[0.14em] text-ink/60">
+          <input
+            type="checkbox"
+            checked={featuredOnly}
+            onChange={(e) => {
+              const next = new URLSearchParams(searchParams)
+              if (e.target.checked) next.set('featured', '1')
+              else next.delete('featured')
+              setSearchParams(next, { replace: true })
+            }}
+            className="h-4 w-4 accent-[#14264a]"
+          />
+          Featured only
+        </label>
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
@@ -197,7 +231,7 @@ export default function Articles() {
             </option>
           ))}
         </select>
-        <div className="flex items-center justify-end text-sm text-ink/50">
+        <div className="flex items-center justify-end whitespace-nowrap text-sm text-ink/50">
           {filtered.length} of {articles.length} articles
         </div>
       </div>

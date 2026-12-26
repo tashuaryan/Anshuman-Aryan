@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../context/ToastContext'
 import { useSEO } from '../../hooks/useSEO'
+import { useSiteData } from '../../context/SiteDataContext'
 import { slugify } from '../../lib/utils'
 import {
   PageHeader,
@@ -20,7 +21,7 @@ const emptyCategory = {
   slug: '',
   kicker: '',
   description: '',
-  accent: '#2457d6',
+  accent: '#14264a',
   sort_order: 0,
   is_active: true,
 }
@@ -157,6 +158,7 @@ async function fetchAllCategories() {
 
 export default function Categories() {
   const toast = useToast()
+  const { refreshCategories } = useSiteData()
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -171,7 +173,8 @@ export default function Categories() {
     setError(err)
     if (!err) setCategories(list)
     setLoading(false)
-  }, [])
+    refreshCategories()
+  }, [refreshCategories])
 
   useEffect(() => {
     let cancelled = false
@@ -201,7 +204,7 @@ export default function Categories() {
       slug: cat.slug || '',
       kicker: cat.kicker || '',
       description: cat.description || '',
-      accent: cat.accent || '#2457d6',
+      accent: cat.accent || '#14264a',
       sort_order: cat.sort_order || 0,
       is_active: !!cat.is_active,
     })
@@ -222,7 +225,7 @@ export default function Categories() {
       slug,
       kicker: form.kicker.trim(),
       description: form.description.trim(),
-      accent: form.accent || '#2457d6',
+      accent: form.accent || '#14264a',
       sort_order: Number(form.sort_order) || 0,
       is_active: !!form.is_active,
     }

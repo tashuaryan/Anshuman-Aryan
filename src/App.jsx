@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { AnimatePresence } from 'motion/react'
 import Header from './components/Header'
 import Footer from './components/Footer'
+import PublicSidebar from './components/PublicSidebar'
 import ScrollToTop from './components/ScrollToTop'
 import PageTransition from './components/PageTransition'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -26,6 +27,10 @@ const SiteContent = lazy(() => import('./pages/admin/SiteContent'))
 const PortfolioManager = lazy(() => import('./pages/admin/PortfolioManager'))
 const MediaLibrary = lazy(() => import('./pages/admin/MediaLibrary'))
 const Settings = lazy(() => import('./pages/admin/Settings'))
+const Readers = lazy(() => import('./pages/admin/Readers'))
+const ReaderLogin = lazy(() => import('./pages/ReaderLogin'))
+const SavedStories = lazy(() => import('./pages/SavedStories'))
+const Unsubscribe = lazy(() => import('./pages/Unsubscribe'))
 
 function EditorRoute() {
   const { id } = useParams()
@@ -48,6 +53,12 @@ function AnimatedRoutes() {
         <Route path="/article/:slug" element={<PageTransition><Article /></PageTransition>} />
         <Route path="/portfolio" element={<PageTransition><Portfolio /></PageTransition>} />
         <Route path="/about" element={<PageTransition><About /></PageTransition>} />
+        <Route path="/login" element={<PageTransition><ReaderLogin /></PageTransition>} />
+        <Route path="/saved" element={<PageTransition><SavedStories /></PageTransition>} />
+        <Route path="/unsubscribe" element={<PageTransition><Unsubscribe /></PageTransition>} />
+        <Route path="/politics" element={<PageTransition><Category slug="politics" /></PageTransition>} />
+        <Route path="/culture" element={<PageTransition><Category slug="culture" /></PageTransition>} />
+        <Route path="/opinion" element={<PageTransition><Category slug="opinion" /></PageTransition>} />
 
         <Route path="/admin/login" element={<Login />} />
         <Route path="/admin/forgot-password" element={<ForgotPassword />} />
@@ -69,6 +80,7 @@ function AnimatedRoutes() {
           <Route path="portfolio" element={<PortfolioManager />} />
           <Route path="media" element={<MediaLibrary />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="readers" element={<Readers />} />
         </Route>
 
         <Route path="*" element={<NotFound />} />
@@ -80,6 +92,7 @@ function AnimatedRoutes() {
 function Shell() {
   const location = useLocation()
   const isAdminArea = location.pathname.startsWith('/admin')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   if (isAdminArea) {
     return (
@@ -92,11 +105,17 @@ function Shell() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-paper">
+      <PublicSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <ScrollToTop />
-      <Header />
+      <Header
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+      />
       <main className="flex-1 overflow-x-hidden">
-        <AnimatedRoutes />
+        <Suspense fallback={<PageLoader />}>
+          <AnimatedRoutes />
+        </Suspense>
       </main>
       <Footer />
     </div>

@@ -30,10 +30,10 @@ export const editorialDefaults = {
     eyebrow: 'The four pillars',
     heading: 'What every piece is built on',
     items: [
-      { number: '01', title: 'Clarity', text: 'Plain, precise sentences that respect the reader’s time.' },
-      { number: '02', title: 'Connection', text: 'Stories rooted in the people and feelings behind the headlines.' },
-      { number: '03', title: 'Strategy', text: 'Purposeful structure shaped for search, share and substance.' },
-      { number: '04', title: 'Elevation', text: 'A little more care, a little more craft, in every single line.' },
+      { icon: 'eye', number: '01', title: 'Clarity', text: 'Plain, precise sentences that respect the reader’s time.' },
+      { icon: 'users', number: '02', title: 'Connection', text: 'Stories rooted in the people and feelings behind the headlines.' },
+      { icon: 'compass', number: '03', title: 'Strategy', text: 'Purposeful structure shaped for search, share and substance.' },
+      { icon: 'spark', number: '04', title: 'Elevation', text: 'A little more care, a little more craft, in every single line.' },
     ],
   },
   services: {

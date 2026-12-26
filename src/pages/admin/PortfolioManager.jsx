@@ -77,23 +77,42 @@ const sections = [
     ],
   },
   {
+    key: 'clips',
+    table: 'published_clips',
+    label: 'Published Clips',
+    sortable: true,
+    primary: 'title',
+    subtitle: 'publication',
+    empty: { title: '', publication: '', url: '', published_date: '', views_badge: '', excerpt: '' },
+    fields: [
+      { name: 'title', label: 'Headline / clip title', required: true },
+      { name: 'publication', label: 'Publication (e.g. MSN, Reddit)', required: true },
+      { name: 'url', label: 'External article link', placeholder: 'https://…', required: true },
+      { name: 'published_date', label: 'Date / month', placeholder: 'Mar 2026' },
+      { name: 'views_badge', label: 'Reach badge (optional)', placeholder: '500K+ views' },
+      { name: 'excerpt', label: 'Short summary', type: 'textarea', rows: 2 },
+    ],
+  },
+  {
     key: 'travel',
     table: 'travel_places',
     label: 'Travel',
     sortable: true,
     primary: 'name',
     subtitle: 'caption',
-    empty: { name: '', caption: '', image_url: '' },
+    empty: { name: '', caption: '', visited_on: '', story: '', image_url: '' },
     fields: [
       { name: 'name', label: 'Place name', required: true },
-      { name: 'caption', label: 'Caption' },
+      { name: 'visited_on', label: 'Date / season (optional)', placeholder: 'Oct 2026' },
+      { name: 'caption', label: 'Short caption' },
+      { name: 'story', label: 'Travel note (optional)', type: 'textarea', rows: 3 },
       { name: 'image_url', label: 'Photo', type: 'image' },
     ],
   },
   {
     key: 'song',
     table: 'song_of_day',
-    label: 'Song of the Day',
+    label: 'Song of the Week',
     sortable: false,
     primary: 'title',
     subtitle: 'artist',
@@ -130,10 +149,11 @@ async function fetchAllPortfolio() {
       return q
     })
   )
-  const firstError = results.find((r) => r.error)?.error
+  // Ignore missing table error for newly added published_clips until migration 004 is applied.
+  const firstError = results.find((r, i) => r.error && sections[i].key !== 'clips')?.error
   const next = {}
   sections.forEach((s, i) => {
-    next[s.key] = results[i].data || []
+    next[s.key] = results[i].error ? [] : results[i].data || []
   })
   return { next, error: firstError ? firstError.message : '' }
 }
@@ -293,7 +313,7 @@ export default function PortfolioManager() {
       <PageHeader
         kicker="Website"
         title="Portfolio"
-        description="Everything on the portfolio page is managed here — highlights, experience, skills, education, certifications, travel and the song of the day."
+        description="Everything on the portfolio page is managed here — highlights, experience, skills, education, certifications, published clips, travel posts and the song of the week."
         actions={<Button onClick={startAdd}>＋ Add to {section.label}</Button>}
       />
 

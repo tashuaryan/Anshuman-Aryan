@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../context/ToastContext'
 import { useSEO } from '../../hooks/useSEO'
+import { useSiteData } from '../../context/SiteDataContext'
 import { mergeSettings, defaultSettings } from '../../lib/defaults'
 import { getEditorial } from '../../lib/editorial'
 import RichTextEditor from '../../components/RichTextEditor'
@@ -11,6 +12,7 @@ import { PageLoader } from '../../components/Loading'
 
 export default function SiteContent() {
   const toast = useToast()
+  const { refreshSettings } = useSiteData()
   const [settings, setSettings] = useState(defaultSettings)
   const [editorial, setEditorial] = useState(() => getEditorial(defaultSettings))
   const [loading, setLoading] = useState(true)
@@ -79,6 +81,7 @@ export default function SiteContent() {
       toast.error(err.message)
       return
     }
+    await refreshSettings()
     toast.success('Site content saved')
   }
 

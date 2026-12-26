@@ -19,11 +19,17 @@ export default defineConfig([
     },
   },
   {
+    files: ['api/**/*.js'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
     files: ['src/context/*.jsx'],
     rules: {
       'react-refresh/only-export-components': [
         'error',
-        { allowExportNames: ['useAuth', 'useToast'] },
+        { allowExportNames: ['useAuth', 'useToast', 'useSiteData'] },
       ],
     },
   },

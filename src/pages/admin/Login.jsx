@@ -120,13 +120,15 @@ export default function Login() {
   return (
     <div className="flex min-h-screen">
       {/* Brand panel */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-ink p-12 text-paper lg:flex">
-        <div className="absolute inset-0 bg-gradient-to-br from-ink via-ink to-accent/50" />
+      <div className="admin-sidebar-ombre relative hidden w-1/2 flex-col justify-between overflow-hidden p-12 text-paper lg:flex">
         <div className="relative">
-          <Link to="/" className="font-display text-3xl font-semibold">
-            Anshuman Aryan <span className="text-accent">.</span>
+          <Link to="/" className="font-script text-5xl leading-none">
+            Anshuman Aryan
           </Link>
-          <p className="mt-2 text-[10px] uppercase tracking-[0.3em] text-paper/45">Content Studio</p>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="h-px w-6 bg-paper/45" aria-hidden="true" />
+            <p className="text-[10px] uppercase tracking-[0.3em] text-paper/60">Content Studio</p>
+          </div>
         </div>
         <div className="relative max-w-md">
           <p className="font-display text-5xl leading-[1.05]">
@@ -143,8 +145,8 @@ export default function Login() {
       {/* Form panel */}
       <div className="flex w-full items-center justify-center bg-paper px-6 py-12 lg:w-1/2">
         <div className="w-full max-w-md">
-          <Link to="/" className="font-display text-2xl font-semibold lg:hidden">
-            Anshuman Aryan <span className="text-accent">.</span>
+          <Link to="/" className="font-script text-4xl leading-none text-navy lg:hidden">
+            Anshuman Aryan
           </Link>
           <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent lg:mt-0">
             Writer access
@@ -309,7 +311,10 @@ export default function Login() {
           )}
 
           <p className="mt-8 text-center text-[11px] text-ink/35">
-            Protected area. Accounts are managed by the site owner.
+            Protected area. Writer access only —{' '}
+            <Link to="/login" className="text-navy/60 underline underline-offset-2 hover:text-navy">
+              reader sign in
+            </Link>
           </p>
         </div>
       </div>

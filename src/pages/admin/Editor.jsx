@@ -36,7 +36,26 @@ const emptyForm = {
   seo_title: '',
   seo_description: '',
   tags: '',
+  audio_url: '',
+  author_name: '',
+  social_links: {
+    reddit: '',
+    instagram: '',
+    twitter: '',
+    youtube: '',
+    linkedin: '',
+    source: '',
+  },
 }
+
+const CONNECTOR_FIELDS = [
+  ['reddit', 'Reddit URL', 'https://www.reddit.com/r/…'],
+  ['instagram', 'Instagram URL', 'https://www.instagram.com/p/…'],
+  ['twitter', 'X / Twitter URL', 'https://x.com/…'],
+  ['youtube', 'YouTube URL', 'https://www.youtube.com/watch?v=…'],
+  ['linkedin', 'LinkedIn URL', 'https://www.linkedin.com/posts/…'],
+  ['source', 'Original source URL', 'https://…'],
+]
 
 function backupKey(id) {
   return `writers-arena:article-backup:${id || 'new'}`
@@ -62,6 +81,8 @@ export default function Editor() {
 
   const [form, setForm] = useState(emptyForm)
   const [slugTouched, setSlugTouched] = useState(false)
+  const [hasExtendedCols, setHasExtendedCols] = useState(false)
+  const [hasConnectorCol, setHasConnectorCol] = useState(false)
   const [loading, setLoading] = useState(!!id)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -99,7 +120,19 @@ export default function Editor() {
         seo_title: data.seo_title || '',
         seo_description: data.seo_description || '',
         tags: Array.isArray(data.tags) ? data.tags.join(', ') : '',
+        audio_url: data.audio_url || '',
+        author_name: data.author_name || '',
+        social_links: {
+          reddit: data.social_links?.reddit || '',
+          instagram: data.social_links?.instagram || '',
+          twitter: data.social_links?.twitter || '',
+          youtube: data.social_links?.youtube || '',
+          linkedin: data.social_links?.linkedin || '',
+          source: data.social_links?.source || '',
+        },
       })
+      setHasExtendedCols('audio_url' in data && 'author_name' in data)
+      setHasConnectorCol('social_links' in data)
       setSlugTouched(true)
       setDirty(false)
       setLoading(false)
@@ -150,6 +183,14 @@ export default function Editor() {
     },
     [id, slugTouched]
   )
+
+  const updateConnector = useCallback((key, value) => {
+    setForm((prev) => ({
+      ...prev,
+      social_links: { ...prev.social_links, [key]: value },
+    }))
+    setDirty(true)
+  }, [])
 
   const categoryList = useMemo(() => {
     const base = categories.length > 0 ? categories : defaultCategories
@@ -244,6 +285,20 @@ export default function Editor() {
       seo_description: form.seo_description.trim() || null,
       tags,
       reading_minutes: minutes,
+    }
+    if (hasExtendedCols || form.audio_url.trim()) {
+      row.audio_url = form.audio_url.trim() || null
+    }
+    if (hasExtendedCols || form.author_name.trim()) {
+      row.author_name = form.author_name.trim() || null
+    }
+    const cleanLinks = {}
+    for (const [k] of CONNECTOR_FIELDS) {
+      const val = String(form.social_links?.[k] || '').trim()
+      if (val) cleanLinks[k] = /^https?:\/\//i.test(val) ? val : `https://${val}`
+    }
+    if (hasConnectorCol || Object.keys(cleanLinks).length > 0) {
+      row.social_links = cleanLinks
     }
 
     setSaving(true)
@@ -515,6 +570,40 @@ export default function Editor() {
                   className={inputClass}
                 />
               </Field>
+
+              <Field label="Byline / author" hint="Optional override; defaults to Anshuman Aryan.">
+                <input
+                  value={form.author_name}
+                  onChange={(e) => update('author_name', e.target.value)}
+                  placeholder="Anshuman Aryan"
+                  className={inputClass}
+                />
+              </Field>
+
+              <Field label="Audio narration URL" hint="Optional MP3/M4A link to show a Listen player.">
+                <input
+                  value={form.audio_url}
+                  onChange={(e) => update('audio_url', e.target.value)}
+                  placeholder="https://…/audio.mp3"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          </Card>
+
+          <Card title="Connectors" description="Link Reddit posts, Instagram reels/posts, threads or source articles.">
+            <div className="space-y-3">
+              {CONNECTOR_FIELDS.map(([key, label, placeholder]) => (
+                <Field key={key} label={label}>
+                  <input
+                    type="url"
+                    value={form.social_links?.[key] || ''}
+                    onChange={(e) => updateConnector(key, e.target.value)}
+                    placeholder={placeholder}
+                    className={inputClass}
+                  />
+                </Field>
+              ))}
             </div>
           </Card>
 

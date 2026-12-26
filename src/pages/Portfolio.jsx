@@ -32,7 +32,7 @@ export default function Portfolio() {
     )
   }
 
-  const { highlights, experiences, skills, education, certifications, travel, song } = portfolio
+  const { highlights, experiences, skills, education, certifications, travel, clips, song } = portfolio
 
   return (
     <>
@@ -157,7 +157,46 @@ export default function Portfolio() {
         </section>
       )}
 
-      {/* SONG OF THE DAY */}
+      {/* PUBLISHED CLIPS */}
+      {clips.length > 0 && (
+        <section className="mx-auto max-w-6xl px-6 py-16">
+          <SectionTitle kicker="Byline showcase" title="Published Clips" />
+          <div className="grid gap-6 md:grid-cols-2">
+            {clips.map((clip, i) => (
+              <Reveal key={clip.id} delay={(i % 2) * 0.08}>
+                <a
+                  href={clip.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="group flex h-full flex-col border border-navy/15 bg-paper p-6 transition-colors hover:border-royal/50"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-blue">
+                    <span>{[clip.publication, clip.published_date].filter(Boolean).join(' · ')}</span>
+                    {clip.views_badge && (
+                      <span className="border border-royal/30 px-2 py-0.5 text-royal">
+                        {clip.views_badge}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-3 font-display text-2xl leading-snug text-navy transition-colors group-hover:text-royal">
+                    {clip.title}
+                  </h3>
+                  {clip.excerpt && (
+                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-charcoal/70">
+                      {clip.excerpt}
+                    </p>
+                  )}
+                  <span className="mt-auto pt-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-royal">
+                    Read on {clip.publication || 'publisher site'} ↗
+                  </span>
+                </a>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* SONG OF THE WEEK */}
       {song && (
         <section className="bg-ink py-20 text-paper">
           <div className="mx-auto flex max-w-4xl flex-col items-center gap-12 px-6 md:flex-row">
@@ -178,7 +217,7 @@ export default function Portfolio() {
             </motion.div>
 
             <Reveal>
-              <p className="font-display text-lg italic text-accent">Song of the Day</p>
+              <p className="font-display text-lg italic text-accent">Song of the Week</p>
               <h2 className="mt-2 font-display text-5xl leading-tight">{song.title}</h2>
               {song.artist && <p className="mt-2 text-paper/60">{song.artist}</p>}
               {song.why && <p className="mt-5 max-w-md text-sm leading-relaxed text-paper/70">{song.why}</p>}
@@ -219,9 +258,14 @@ export default function Portfolio() {
                       className="absolute inset-0 h-full w-full object-cover"
                     />
                   )}
-                  <div className="relative z-10 w-full bg-ink/45 p-2 text-paper backdrop-blur-sm">
+                  <div className="relative z-10 w-full bg-ink/55 p-3 text-paper backdrop-blur-sm">
                     <p className="font-display text-xl leading-tight">{place.name}</p>
-                    {place.caption && <p className="mt-0.5 text-xs text-paper/75">{place.caption}</p>}
+                    {place.visited_on && (
+                      <p className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-mist/85">
+                        {place.visited_on}
+                      </p>
+                    )}
+                    {place.caption && <p className="mt-1 text-xs text-paper/80">{place.caption}</p>}
                   </div>
                 </motion.div>
               </Reveal>

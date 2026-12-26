@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { useArticles } from '../hooks/useArticles'
+import { usePortfolio } from '../hooks/usePortfolio'
 import { useSettings } from '../hooks/useSettings'
 import { useSEO } from '../hooks/useSEO'
 import { supabase } from '../lib/supabase'
@@ -17,7 +18,8 @@ const PORTRAIT_IMAGE = '/images/portrait.jpg'
 
 export default function Home() {
   const { settings } = useSettings()
-  const { articles, loading, error } = useArticles({ limit: 30 })
+  const { articles, loading, error } = useArticles()
+  const { portfolio } = usePortfolio()
   const ed = getEditorial(settings)
   const [email, setEmail] = useState('')
   const [subscribeState, setSubscribeState] = useState({ status: '', message: '' })
@@ -71,13 +73,13 @@ export default function Home() {
         <div className="absolute inset-0 bg-gradient-to-r from-paper via-paper/95 to-paper/25 md:via-paper/90 md:to-paper/10" />
         <div className="absolute inset-0 bg-gradient-to-t from-paper/70 via-transparent to-paper/30" />
 
-        <div className="relative mx-auto grid min-h-[86vh] max-w-7xl items-center gap-12 px-6 py-24 md:py-28 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="relative mx-auto grid min-h-[78vh] max-w-7xl items-center gap-10 px-5 py-16 sm:px-6 md:min-h-[84vh] md:py-28 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
           <div className="max-w-2xl">
             <Reveal>
               <Eyebrow>{ed.hero.eyebrow}</Eyebrow>
             </Reveal>
             <Reveal delay={0.08}>
-              <h1 className="mt-6 font-display text-5xl font-medium leading-[1.02] tracking-tight text-navy sm:text-6xl lg:text-[5.2rem]">
+              <h1 className="mt-5 font-display text-4xl font-medium leading-[1.03] tracking-tight text-navy sm:mt-6 sm:text-6xl lg:text-[5.2rem]">
                 {ed.hero.headline}
                 <svg
                   viewBox="0 0 340 18"
@@ -122,7 +124,7 @@ export default function Home() {
             </Reveal>
           </div>
 
-          <div className="flex justify-end lg:justify-end">
+          <div className="flex justify-start lg:justify-end">
             <Reveal delay={0.3}>
               <figure className="max-w-sm border-l border-royal/50 pl-7 backdrop-blur-[2px]">
                 <span className="font-display text-5xl leading-none text-royal/70" aria-hidden="true">
@@ -206,9 +208,15 @@ export default function Home() {
           <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
             {ed.pillars.items.map((item, i) => (
               <Reveal key={item.title} delay={i * 0.07}>
-                <div className="h-full px-4 text-center lg:border-l lg:border-navy/15 first:lg:border-l-0">
-                  <p className="font-display text-4xl text-royal/70">{item.number}</p>
-                  <h3 className="mt-4 font-display text-2xl font-semibold tracking-wide text-navy">
+                <div
+                  className={`h-full px-5 text-center ${
+                    i > 0 ? 'lg:border-l lg:border-navy/15' : ''
+                  }`}
+                >
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-royal/40 bg-paper text-royal">
+                    <Icon name={item.icon || 'spark'} size={20} strokeWidth={1.35} />
+                  </span>
+                  <h3 className="mt-5 font-display text-2xl font-semibold tracking-wide text-navy">
                     {item.title}
                   </h3>
                   <div className="mx-auto mt-3 h-px w-8 bg-royal/50" aria-hidden="true" />
@@ -308,7 +316,11 @@ export default function Home() {
           <div className="mt-14 grid gap-4 md:grid-cols-5 md:gap-0">
             {ed.process.steps.map((step, i) => (
               <Reveal key={step.title} delay={i * 0.06}>
-                <div className="relative h-full border border-navy/15 px-5 py-7 md:border-r-0 md:px-4">
+                <div
+                  className={`relative h-full border border-navy/15 px-5 py-7 md:px-4 ${
+                    i < ed.process.steps.length - 1 ? 'md:border-r-0' : ''
+                  }`}
+                >
                   <span className="font-display text-3xl text-royal/80">0{i + 1}</span>
                   <h3 className="mt-3 font-display text-xl font-semibold text-navy">{step.title}</h3>
                   <p className="mt-2 text-[13px] leading-relaxed text-charcoal/70">{step.text}</p>
@@ -340,6 +352,139 @@ export default function Home() {
         error={error}
       />
 
+      {/* 8B. TRAVEL DUMP & SONG OF THE WEEK */}
+      <section id="life" className="border-b border-navy/10 bg-paper py-20 md:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6">
+          <Reveal>
+            <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+              <SectionHead eyebrow="Off the desk" title="Travel dump & Song of the week" />
+              <TextLink to="/portfolio">Open full portfolio</TextLink>
+            </div>
+          </Reveal>
+
+          <div className="mt-12 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+            {/* Travel dump */}
+            <Reveal>
+              <div className="h-full border border-navy/15 bg-mist/40 p-6 sm:p-7">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Eyebrow>Travel dump</Eyebrow>
+                    <h3 className="mt-2 font-display text-2xl font-medium text-navy sm:text-3xl">
+                      Places worth remembering
+                    </h3>
+                  </div>
+                  <Link
+                    to="/portfolio"
+                    className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-navy/70 transition-colors hover:text-navy"
+                  >
+                    See all →
+                  </Link>
+                </div>
+
+                {portfolio.travel.length > 0 ? (
+                  <div className="mt-6 grid grid-cols-2 gap-3.5 sm:gap-4">
+                    {portfolio.travel.slice(0, 4).map((place) => (
+                      <Link
+                        key={place.id}
+                        to="/portfolio"
+                        className="group relative flex aspect-square items-end overflow-hidden border border-navy/15 bg-navy/90"
+                      >
+                        {place.image_url && (
+                          <img
+                            src={place.image_url}
+                            alt={place.name}
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        )}
+                        <div className="relative z-10 w-full bg-gradient-to-t from-navy/90 via-navy/55 to-transparent p-3 pt-8 text-paper">
+                          <p className="font-display text-lg leading-tight sm:text-xl">{place.name}</p>
+                          {(place.visited_on || place.caption) && (
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-paper/80">
+                              {place.visited_on || place.caption}
+                            </p>
+                          )}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-6 border border-dashed border-navy/20 bg-paper px-5 py-12 text-center">
+                    <p className="font-display text-2xl text-navy">New dispatches coming soon</p>
+                    <p className="mt-2 text-sm text-charcoal/65">
+                      Add travel photos, places and short notes anytime from Admin → Portfolio → Travel.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </Reveal>
+
+            {/* Song of the week */}
+            <Reveal delay={0.08}>
+              <div className="admin-sidebar-ombre flex h-full flex-col justify-between border border-navy/20 p-6 text-paper sm:p-8">
+                <div>
+                  <Eyebrow className="text-mist/75">Weekly recommendation</Eyebrow>
+                  <h3 className="mt-2 font-display text-3xl font-medium text-paper sm:text-4xl">
+                    Song of the week
+                  </h3>
+                  <div className="mt-5 h-px w-12 bg-paper/40" aria-hidden="true" />
+                </div>
+
+                {portfolio.song ? (
+                  <div className="mt-8 flex flex-col items-start gap-6 sm:flex-row sm:items-center lg:flex-col lg:items-start">
+                    <div className="relative flex h-32 w-32 shrink-0 items-center justify-center rounded-full border border-paper/30 bg-paper/10 p-2 sm:h-36 sm:w-36">
+                      {portfolio.song.cover_url ? (
+                        <img
+                          src={portfolio.song.cover_url}
+                          alt={portfolio.song.title}
+                          loading="lazy"
+                          className="h-full w-full rounded-full object-cover"
+                        />
+                      ) : (
+                        <Icon name="music" size={34} strokeWidth={1.3} className="text-paper/80" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-3xl leading-tight text-paper">
+                        {portfolio.song.title}
+                      </p>
+                      {portfolio.song.artist && (
+                        <p className="mt-1 text-xs uppercase tracking-[0.2em] text-mist/80">
+                          {portfolio.song.artist}
+                        </p>
+                      )}
+                      {portfolio.song.why && (
+                        <p className="mt-4 text-sm leading-relaxed text-paper/75">
+                          {portfolio.song.why}
+                        </p>
+                      )}
+                      {portfolio.song.listen_url && /^https?:\/\//i.test(portfolio.song.listen_url) && (
+                        <a
+                          href={portfolio.song.listen_url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="mt-6 inline-flex items-center gap-2 border border-paper bg-paper px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-navy transition-colors hover:bg-transparent hover:text-paper"
+                        >
+                          Listen now <Icon name="arrowUpRight" size={14} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-8 border border-dashed border-paper/25 p-6 text-paper/80">
+                    <Icon name="music" size={26} strokeWidth={1.3} className="opacity-75" />
+                    <p className="mt-4 font-display text-2xl text-paper">Pick a track for this week</p>
+                    <p className="mt-2 text-sm leading-relaxed text-paper/70">
+                      Update the Song of the Week anytime from Admin → Portfolio → Song of the Week.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </Reveal>
+          </div>
+        </div>
+      </section>
+
       {/* 9. TESTIMONIALS */}
       <section className="bg-paper py-24 md:py-28">
         <div className="mx-auto max-w-7xl px-6">
@@ -349,7 +494,11 @@ export default function Home() {
           <div className="mt-14 grid gap-10 md:grid-cols-3 md:gap-0">
             {ed.testimonials.items.map((item, i) => (
               <Reveal key={item.name} delay={i * 0.08}>
-                <figure className="h-full px-2 text-center md:px-7 md:border-l md:border-navy/15 first:md:border-l-0">
+                <figure
+                  className={`h-full px-2 text-center md:px-7 ${
+                    i > 0 ? 'md:border-l md:border-navy/15' : ''
+                  }`}
+                >
                   <div className="font-display text-7xl leading-none text-royal" aria-hidden="true">
                     “
                   </div>

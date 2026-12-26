@@ -6,16 +6,16 @@
   --font-script: "Allura", "Brush Script MT", cursive;
   --font-sans: "Inter", system-ui, sans-serif;
 
-  --color-navy: #14264a;
-  --color-royal: #2f55a4;
+  --color-navy: #0e1e3d;
+  --color-royal: #14264a;
   --color-paper: #f8f6f1;
   --color-mist: #e8ecf3;
-  --color-slate-blue: #5b75a6;
+  --color-slate-blue: #3a4f73;
   --color-charcoal: #222222;
 
   /* Compatibility aliases for existing admin + public components */
-  --color-ink: #14264a;
-  --color-accent: #2f55a4;
+  --color-ink: #0e1e3d;
+  --color-accent: #14264a;
   --color-sand: #e8ecf3;
 }
 
@@ -28,6 +28,7 @@ body {
   color: var(--color-charcoal);
   font-family: var(--font-sans);
   font-weight: 400;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -480,6 +481,21 @@ textarea:focus-visible,
   100% { opacity: 0; transform: scale(1.4) rotate(-18deg); }
 }
 
+/* ---------- Ombre navy-blue sidebar ---------- */
+.admin-sidebar-ombre {
+  background-color: var(--color-navy);
+  background-image:
+    radial-gradient(circle at 14% 6%, rgba(58, 79, 115, 0.42), transparent 46%),
+    radial-gradient(circle at 86% 94%, rgba(9, 20, 40, 0.5), transparent 52%),
+    linear-gradient(180deg, #091428 0%, #0e1e3d 30%, #162a52 66%, #2c426d 100%);
+}
+.admin-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.admin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(248, 246, 241, 0.22);
+}
+
 /* ---------- Utilities ---------- */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -499,5 +515,41 @@ textarea:focus-visible,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Broadsheet print edition ---------- */
+@media print {
+  header.sticky,
+  footer.bg-navy,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+    font-family: Georgia, "Times New Roman", serif !important;
+  }
+  .newsprint {
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .print-article {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .article-content img,
+  .np-photo {
+    filter: grayscale(100%) !important;
+    max-height: 420px;
+    break-inside: avoid;
+  }
+  a {
+    color: #111111 !important;
+    text-decoration: none !important;
   }
 }

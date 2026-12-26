@@ -4,6 +4,7 @@ import { useSettings } from '../hooks/useSettings'
 import { useSEO } from '../hooks/useSEO'
 import { getEditorial } from '../lib/editorial'
 import { ArrowButton, Eyebrow, SectionHead } from '../components/editorial/EditorialUI'
+import Icon from '../components/Icons'
 import { PageLoader } from '../components/Loading'
 
 export default function About() {
@@ -93,9 +94,11 @@ export default function About() {
           <SectionHead eyebrow={ed.pillars.eyebrow} title={ed.pillars.heading} align="center" />
           <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {ed.pillars.items.map((item) => (
-              <div key={item.title} className="border-t border-navy/15 pt-5 text-center">
-                <p className="font-display text-3xl text-royal/70">{item.number}</p>
-                <h3 className="mt-3 font-display text-2xl font-semibold text-navy">{item.title}</h3>
+              <div key={item.title} className="border-t border-navy/15 pt-6 text-center">
+                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-royal/40 bg-paper text-royal">
+                  <Icon name={item.icon || 'spark'} size={18} strokeWidth={1.35} />
+                </span>
+                <h3 className="mt-4 font-display text-2xl font-semibold text-navy">{item.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-charcoal/70">{item.text}</p>
               </div>
             ))}

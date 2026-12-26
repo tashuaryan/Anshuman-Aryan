@@ -12,9 +12,21 @@ import ArticleCard from '../components/ArticleCard'
 import Reveal from '../components/Reveal'
 import SectionTitle from '../components/SectionTitle'
 import { Eyebrow } from '../components/editorial/EditorialUI'
+import BookmarkButton from '../components/BookmarkButton'
+import ArticleConnectors from '../components/ArticleConnectors'
+import Icon from '../components/Icons'
 import { PageLoader } from '../components/Loading'
 
-function ReadingProgress() {
+function readFontPref() {
+  try {
+    const value = localStorage.getItem('aa:reader-font-size')
+    return value === 'sm' || value === 'lg' ? value : 'md'
+  } catch {
+    return 'md'
+  }
+}
+
+function ReadingProgress({ totalMinutes }) {
   const [progress, setProgress] = useState(0)
 
   useEffect(() => {
@@ -28,10 +40,22 @@ function ReadingProgress() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  const remaining =
+    totalMinutes && progress < 99
+      ? Math.max(1, Math.ceil(totalMinutes * (1 - progress / 100)))
+      : 0
+
   return (
-    <div className="fixed left-0 top-0 z-[60] h-1 w-full bg-transparent" aria-hidden="true">
-      <div className="h-full bg-royal transition-[width] duration-150" style={{ width: `${progress}%` }} />
-    </div>
+    <>
+      <div className="no-print fixed left-0 top-0 z-[60] h-1 w-full bg-transparent" aria-hidden="true">
+        <div className="h-full bg-royal transition-[width] duration-150" style={{ width: `${progress}%` }} />
+      </div>
+      {remaining > 0 && progress > 4 && (
+        <div className="no-print pointer-events-none fixed bottom-5 left-5 z-40 hidden rounded-sm border border-navy/15 bg-paper/95 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-navy/70 shadow-sm backdrop-blur sm:block">
+          ~{remaining} min left
+        </div>
+      )}
+    </>
   )
 }
 
@@ -44,7 +68,17 @@ export default function Article() {
   const toast = useToast()
 
   const [state, setState] = useState({ slug: null, article: null, error: null })
+  const [fontSize, setFontSize] = useState(() => readFontPref())
   const loading = state.slug !== slug
+
+  function changeFontSize(next) {
+    setFontSize(next)
+    try {
+      localStorage.setItem('aa:reader-font-size', next)
+    } catch {
+      // ignore storage errors
+    }
+  }
   const article = loading ? null : state.article
   const error = loading ? null : state.error
 
@@ -131,22 +165,28 @@ export default function Article() {
   }
 
   const date = formatDate(article.published_at, { long: true })
-  const categoryLink = `/${article.category}`
+  const categoryLink = `/category/${article.category}`
   const cleanHtml = DOMPurify.sanitize(article.content || '')
+  const bodySizeClass =
+    fontSize === 'sm'
+      ? '!text-[0.95rem] !leading-[1.75]'
+      : fontSize === 'lg'
+        ? '!text-[1.22rem] !leading-[1.9]'
+        : ''
 
   return (
     <>
-      <ReadingProgress />
-      <article className="mx-auto max-w-3xl px-6 py-14 md:py-20">
+      <ReadingProgress totalMinutes={article.reading_minutes} />
+      <article className="print-article mx-auto max-w-3xl px-6 py-14 md:py-20">
         {isPreviewRequest && isAdmin && !article.published && (
-          <div className="mb-8 rounded-sm border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="no-print mb-8 rounded-sm border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Preview mode — this article is not published yet.
           </div>
         )}
 
         <Link
           to={categoryLink}
-          className="text-xs uppercase tracking-[0.2em] text-accent transition-colors hover:text-ink"
+          className="no-print text-xs uppercase tracking-[0.2em] text-accent transition-colors hover:text-ink"
         >
           ← {article.subcategory || article.category}
         </Link>
@@ -155,11 +195,47 @@ export default function Article() {
           {article.title}
         </h1>
 
-        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-navy/15 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-charcoal/55">
-          {date && <span>{date}</span>}
-          {article.reading_minutes ? <span>· {article.reading_minutes} min read</span> : null}
-          {article.view_count ? <span>· {article.view_count.toLocaleString('en-IN')} views</span> : null}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-y border-navy/15 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-charcoal/55">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>By {article.author_name || settings.site_name || 'Anshuman Aryan'}</span>
+            {date && <span>· {date}</span>}
+            {article.reading_minutes ? <span>· {article.reading_minutes} min read</span> : null}
+            {article.view_count ? <span>· {article.view_count.toLocaleString('en-IN')} views</span> : null}
+          </div>
+          <div className="no-print flex items-center gap-3">
+            <div className="inline-flex items-center border border-navy/20" role="group" aria-label="Text size">
+              {['sm', 'md', 'lg'].map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => changeFontSize(sz)}
+                  aria-pressed={fontSize === sz}
+                  className={`px-2 py-1 text-[9px] font-bold uppercase ${
+                    fontSize === sz ? 'bg-navy text-paper' : 'text-navy/65 hover:bg-mist'
+                  }`}
+                >
+                  {sz === 'sm' ? 'S' : sz === 'lg' ? 'L' : 'M'}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 text-navy/70 transition-colors hover:text-royal"
+            >
+              <Icon name="printer" size={14} strokeWidth={1.6} /> Print
+            </button>
+          </div>
         </div>
+
+        {article.audio_url && (
+          <div className="no-print mt-8 border border-navy/15 bg-mist/60 px-5 py-4">
+            <p className="mb-2 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-navy">
+              <Icon name="headphones" size={14} strokeWidth={1.6} /> Listen to this article
+            </p>
+            <audio controls preload="none" src={article.audio_url} className="w-full" />
+          </div>
+        )}
 
         {article.image_url && (
           <figure className="mt-8">
@@ -171,7 +247,9 @@ export default function Article() {
           <p className="mt-8 font-display text-2xl italic leading-relaxed text-ink/70">{article.summary}</p>
         )}
 
-        <div className="article-content mt-8" dangerouslySetInnerHTML={{ __html: cleanHtml }} />
+        <div className={`article-content mt-8 ${bodySizeClass}`} dangerouslySetInnerHTML={{ __html: cleanHtml }} />
+
+        <ArticleConnectors links={article.social_links} className="mt-10" />
 
         {Array.isArray(article.tags) && article.tags.length > 0 && (
           <div className="mt-10 flex flex-wrap gap-2">
@@ -186,8 +264,11 @@ export default function Article() {
           </div>
         )}
 
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-y border-ink/10 py-5">
-          <span className="text-xs uppercase tracking-[0.2em] text-ink/50">Share this story</span>
+        <div className="no-print mt-12 flex flex-wrap items-center justify-between gap-4 border-y border-ink/10 py-5">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="text-xs uppercase tracking-[0.2em] text-ink/50">Share this story</span>
+            <BookmarkButton articleId={article.id} />
+          </div>
           <div className="flex flex-wrap gap-2 text-xs uppercase tracking-widest">
             <a
               href={`https://twitter.com/intent/tweet?text=${shareText}`}
@@ -225,7 +306,7 @@ export default function Article() {
       </article>
 
       {related.length > 0 && (
-        <section className="bg-sand py-20">
+        <section className="no-print bg-sand py-20">
           <div className="mx-auto max-w-6xl px-6">
             <SectionTitle kicker="Continue reading" title="Related Stories" />
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">

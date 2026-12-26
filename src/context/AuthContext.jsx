@@ -26,7 +26,7 @@ export function AuthProvider({ children }) {
         email: user.email || '',
         phone: user.phone || '',
         full_name: user.user_metadata?.full_name || '',
-        role: 'editor',
+        role: 'reader',
       })
     }
   }, [])

@@ -9,12 +9,11 @@ const socialFields = [
   ['linkedin', 'LinkedIn'],
   ['youtube', 'YouTube'],
 ]
-const COPYRIGHT_YEAR = new Date().getFullYear()
-
 export default function Footer() {
   const { settings } = useSettings()
   const { categories } = useCategories()
   const socials = socialFields.filter(([key]) => settings.social?.[key])
+  const copyrightYear = new Date().getFullYear()
 
   return (
     <footer className="mt-auto border-t border-paper/10 bg-navy text-paper">
@@ -49,6 +48,14 @@ export default function Footer() {
             <li><Link to="/portfolio" className="transition-colors hover:text-paper">Portfolio</Link></li>
             <li><Link to="/about" className="transition-colors hover:text-paper">About</Link></li>
             <li><Link to="/#contact" className="transition-colors hover:text-paper">Contact</Link></li>
+            <li>
+              <a
+                href="/rss.xml"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-paper"
+              >
+                <Icon name="rss" size={13} /> RSS feed
+              </a>
+            </li>
           </ul>
         </div>
 
@@ -103,8 +110,18 @@ export default function Footer() {
 
       <div className="border-t border-paper/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-6 py-6 text-[11px] uppercase tracking-[0.16em] text-paper/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {COPYRIGHT_YEAR} {settings.site_name || 'Anshuman Aryan'}. {settings.footer?.text}</p>
-          <p>{settings.footer?.note}</p>
+          <p>© {copyrightYear} {settings.site_name || 'Anshuman Aryan'}. {settings.footer?.text}</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <p>{settings.footer?.note}</p>
+            <span className="hidden text-paper/25 sm:inline" aria-hidden="true">·</span>
+            <Link
+              to="/admin/login"
+              className="inline-flex items-center gap-1.5 text-paper/65 transition-colors hover:text-paper"
+            >
+              <Icon name="shield" size={12} strokeWidth={1.6} />
+              Admin login
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

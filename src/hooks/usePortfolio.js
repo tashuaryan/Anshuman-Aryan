@@ -8,6 +8,7 @@ const emptyPortfolio = {
   education: [],
   certifications: [],
   travel: [],
+  clips: [],
   song: null,
 }
 
@@ -19,15 +20,17 @@ export function usePortfolio() {
   useEffect(() => {
     let cancelled = false
     async function load() {
-      const [highlights, experiences, skills, education, certifications, travel, song] = await Promise.all([
-        supabase.from('portfolio_highlights').select('*').order('sort_order', { ascending: true }),
-        supabase.from('experiences').select('*').order('sort_order', { ascending: true }),
-        supabase.from('skills').select('*').order('sort_order', { ascending: true }),
-        supabase.from('education').select('*').order('sort_order', { ascending: true }),
-        supabase.from('certifications').select('*').order('sort_order', { ascending: true }),
-        supabase.from('travel_places').select('*').order('sort_order', { ascending: true }),
-        supabase.from('song_of_day').select('*').eq('is_active', true).order('created_at', { ascending: false }).limit(1),
-      ])
+      const [highlights, experiences, skills, education, certifications, travel, song, clips] =
+        await Promise.all([
+          supabase.from('portfolio_highlights').select('*').order('sort_order', { ascending: true }),
+          supabase.from('experiences').select('*').order('sort_order', { ascending: true }),
+          supabase.from('skills').select('*').order('sort_order', { ascending: true }),
+          supabase.from('education').select('*').order('sort_order', { ascending: true }),
+          supabase.from('certifications').select('*').order('sort_order', { ascending: true }),
+          supabase.from('travel_places').select('*').order('sort_order', { ascending: true }),
+          supabase.from('song_of_day').select('*').eq('is_active', true).order('created_at', { ascending: false }).limit(1),
+          supabase.from('published_clips').select('*').order('sort_order', { ascending: true }),
+        ])
       if (cancelled) return
       const firstError =
         highlights.error ||
@@ -45,6 +48,8 @@ export function usePortfolio() {
         education: education.data || [],
         certifications: certifications.data || [],
         travel: travel.data || [],
+        // published_clips is added by migration 004; degrade gracefully if not applied yet.
+        clips: clips.error ? [] : clips.data || [],
         song: song.data?.[0] || null,
       })
       setLoading(false)
