@@ -100,7 +100,7 @@ The complete schema lives in [`supabase/migrations/20261226000000_full_cms.sql`]
 
 It creates:
 
-- `profiles` — user roles, display name, email, phone; auto-created on new auth users; role-escalation guard.
+- `profiles` — user roles, display name, email, phone; auto-created on new auth users; role-escalation guard; email/phone changes in Auth are synced back to the profile.
 - `articles` — extended with `updated_at`, SEO fields, `tags[]`, `reading_minutes`, `view_count`, `author_id`, optional `subcategory`; admin-only writes, public reads only for published articles whose publish date is in the past.
 - `categories` and `subcategories` — sections and filter chips.
 - `site_settings` — singleton JSONB document for all editable site copy.

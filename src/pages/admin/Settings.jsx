@@ -67,7 +67,10 @@ export default function Settings() {
     if (email.toLowerCase() === currentEmail.toLowerCase()) return toast.error('That is already your email address')
     setEmailBusy(true)
     setEmailNotice('')
-    const { error: err } = await supabase.auth.updateUser({ email })
+    const { error: err } = await supabase.auth.updateUser(
+      { email },
+      { emailRedirectTo: `${window.location.origin}/admin/settings` }
+    )
     setEmailBusy(false)
     if (err) return toast.error(err.message)
     setNewEmail('')
