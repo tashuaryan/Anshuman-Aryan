@@ -11,7 +11,7 @@ function friendlyAuthError(message) {
   if (/email not confirmed/i.test(m)) return 'Please confirm your email address before signing in.'
   if (/phone not confirmed/i.test(m)) return 'This phone number is not confirmed yet.'
   if (/sms|twilio|provider|phone.*(disabled|not enabled)/i.test(m)) {
-    return 'Phone sign-in is not configured yet. Configure an SMS provider (e.g. Twilio) in Supabase Auth to enable phone OTP. Phone + password works once a number is linked to the account.'
+    return 'Could not sign in with this phone number. Use the phone number linked to the admin account, or sign in with email instead.'
   }
   if (/rate limit|too many/i.test(m)) return 'Too many attempts. Please wait a moment and try again.'
   return m || 'Something went wrong. Please try again.'
@@ -294,7 +294,7 @@ export default function Login() {
               )}
 
               <div className="mt-4 flex items-center justify-between text-xs text-ink/55">
-                <span>Phone login requires SMS provider setup in Supabase.</span>
+                <span>Use the phone number linked to your admin account.</span>
                 <Link to="/" className="shrink-0 hover:text-accent">
                   ← Back
                 </Link>

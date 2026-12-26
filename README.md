@@ -119,7 +119,7 @@ In **Supabase → Authentication**:
    - Site URL: `https://anshuman-aryan.vercel.app`
    - Redirect URLs: `https://anshuman-aryan.vercel.app/**`, `https://anshuman-aryan-*.vercel.app/**`, `http://localhost:5173/**` (password reset links redirect to `/admin/reset-password`).
 3. **Providers → Phone**: enable it. Then either:
-   - **SMS OTP**: add Twilio Account SID, Auth Token and messaging service/from number under Phone provider settings. Without provider credentials, Supabase will reject OTP requests (the UI shows a friendly explanation).
+   - **SMS OTP**: add Twilio Account SID, Auth Token and messaging service/from number under Phone provider settings. Without provider credentials, Supabase rejects OTP requests for unlinked numbers (the UI shows a friendly explanation). For testing a single admin number before Twilio is set up, Supabase also supports **Test Phone Numbers and OTPs** on the Phone provider page (a fixed code, no SMS sent) — replace this with a real provider before relying on it for production security.
    - **Phone + password**: once a number is linked & verified from **Admin → Account & settings**, the admin can sign in with phone + password without any SMS provider.
 4. To create an additional admin account: **Authentication → Users → Add user** (email/password), then set `role = 'admin'` on their `profiles` row.
 
