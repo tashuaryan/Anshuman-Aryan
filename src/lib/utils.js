@@ -89,3 +89,16 @@ export function excerpt(text, length = 160) {
   if (clean.length <= length) return clean
   return clean.slice(0, length).trimEnd() + '…'
 }
+
+export function safeExternalUrl(value) {
+  const trimmed = String(value || '').trim()
+  if (!trimmed) return ''
+  return /^https?:\/\//i.test(trimmed) ? trimmed : ''
+}
+
+export function normalizeExternalUrl(value) {
+  const trimmed = String(value || '').trim()
+  if (!trimmed) return ''
+  if (/^javascript:/i.test(trimmed) || /^data:/i.test(trimmed)) return ''
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+}

@@ -4,15 +4,24 @@ import { supabase } from '../lib/supabase'
 export const LIST_COLUMNS =
   'id, title, slug, category, subcategory, summary, image_url, featured, published, published_at, created_at, reading_minutes, tags, author_id'
 
-export function useArticles({ category, subcategory, limit, featured, excludeIds, includeUnpublished = false } = {}) {
+export function useArticles({
+  category,
+  subcategory,
+  limit,
+  featured,
+  excludeIds,
+  includeUnpublished = false,
+  skip = false,
+} = {}) {
   const [articles, setArticles] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!skip)
   const [error, setError] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   const excludeKey = (excludeIds || []).join(',')
 
   useEffect(() => {
+    if (skip) return
     let cancelled = false
 
     async function load() {
@@ -29,8 +38,8 @@ export function useArticles({ category, subcategory, limit, featured, excludeIds
       if (subcategory) query = query.eq('subcategory', subcategory)
       if (featured) query = query.eq('featured', true)
       if (excludeKey) {
-        const ids = excludeKey.split(',')
-        query = query.not('id', 'in', `(${ids.join(',')})`)
+        const ids = excludeKey.split(',').filter(Boolean)
+        if (ids.length > 0) query = query.not('id', 'in', `(${ids.join(',')})`)
       }
       if (limit) query = query.limit(limit)
 
@@ -40,6 +49,7 @@ export function useArticles({ category, subcategory, limit, featured, excludeIds
         setError(err.message)
         setArticles([])
       } else {
+        setError(null)
         setArticles(data || [])
       }
       setLoading(false)
@@ -49,7 +59,12 @@ export function useArticles({ category, subcategory, limit, featured, excludeIds
     return () => {
       cancelled = true
     }
-  }, [category, subcategory, limit, featured, excludeKey, includeUnpublished, reloadKey])
+  }, [category, subcategory, limit, featured, excludeKey, includeUnpublished, skip, reloadKey])
 
-  return { articles, loading, error, reload: () => setReloadKey((k) => k + 1) }
+  return {
+    articles: skip ? [] : articles,
+    loading: skip ? false : loading,
+    error: skip ? null : error,
+    reload: () => setReloadKey((k) => k + 1),
+  }
 }

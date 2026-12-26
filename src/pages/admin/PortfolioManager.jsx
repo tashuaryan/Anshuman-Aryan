@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../context/ToastContext'
 import { useSEO } from '../../hooks/useSEO'
+import { normalizeExternalUrl } from '../../lib/utils'
 import ImageField from '../../components/admin/ImageField'
 import { PageHeader, Card, Button, Field, EmptyState, inputClass } from '../../components/admin/AdminUI'
 import { PageLoader } from '../../components/Loading'
@@ -224,6 +225,8 @@ export default function PortfolioManager() {
           .filter(Boolean)
       } else if (f.type === 'checkbox') {
         payload[f.name] = !!raw
+      } else if (f.name === 'url' || f.name === 'listen_url') {
+        payload[f.name] = normalizeExternalUrl(raw)
       } else {
         payload[f.name] = String(raw || '').trim()
       }
@@ -272,7 +275,10 @@ export default function PortfolioManager() {
 
     setSaving(false)
     if (error) {
-      toast.error(error.message)
+      const msg = /published_clips|visited_on|story/i.test(error.message || '') && /does not exist|schema cache/i.test(error.message || '')
+        ? 'Please run migration 20261226000004_editorial_features.sql in Supabase SQL Editor first.'
+        : error.message
+      toast.error(msg)
       return
     }
     toast.success(editing?.item ? 'Saved' : 'Added')
@@ -401,7 +407,7 @@ export default function PortfolioManager() {
                 )
               }
               return (
-                <Field key={f.name} label={f.label} className={f.name === 'org' ? '' : ''}>
+                <Field key={f.name} label={f.label}>
                   <input
                     value={form[f.name] || ''}
                     onChange={(e) => setForm((prev) => ({ ...prev, [f.name]: e.target.value }))}

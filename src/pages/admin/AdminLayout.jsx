@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useSEO } from '../../hooks/useSEO'
@@ -31,7 +31,7 @@ const navGroups = [
     label: 'Website',
     items: [
       { to: '/admin/site', label: 'Site content', icon: 'layout' },
-      { to: '/admin/portfolio', label: 'Portfolio', icon: 'briefcase' },
+      { to: '/admin/portfolio', label: 'Portfolio & life', icon: 'briefcase' },
       { to: '/admin/media', label: 'Media library', icon: 'image' },
     ],
   },
@@ -40,6 +40,18 @@ const navGroups = [
     items: [{ to: '/admin/settings', label: 'Account & settings', icon: 'settings' }],
   },
 ]
+
+const PAGE_LABELS = {
+  '/admin': 'Dashboard',
+  '/admin/articles': 'Articles',
+  '/admin/new': 'Write article',
+  '/admin/categories': 'Categories & sections',
+  '/admin/readers': 'Readers & subscribers',
+  '/admin/site': 'Site content',
+  '/admin/portfolio': 'Portfolio & life',
+  '/admin/media': 'Media library',
+  '/admin/settings': 'Account & settings',
+}
 
 function initials(text) {
   const value = (text || 'A').trim()
@@ -54,6 +66,20 @@ export default function AdminLayout() {
   const [desktopCollapsed, setDesktopCollapsed] = useState(false)
 
   useSEO({ title: 'Admin — Anshuman Aryan' })
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    function onKey(e) {
+      if (e.key === 'Escape') setDrawerOpen(false)
+    }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [drawerOpen])
 
   async function handleSignOut() {
     await signOut()
@@ -81,28 +107,42 @@ export default function AdminLayout() {
     return true
   }
 
+  const pageLabel = location.pathname.startsWith('/admin/edit/')
+    ? 'Edit article'
+    : PAGE_LABELS[location.pathname] || 'Studio'
+
   const linkClass = (active) =>
     'group flex items-center gap-3 rounded-r-sm border-l-2 px-4 py-2.5 text-[13px] tracking-[0.02em] transition-all duration-200 ' +
     (active
       ? 'border-paper bg-paper/15 font-semibold text-paper shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
-      : 'border-transparent text-paper/70 hover:bg-paper/10 hover:text-paper')
+      : 'border-transparent text-paper/75 hover:bg-paper/10 hover:text-paper')
 
   const sidebar = (
     <div className="admin-sidebar-ombre flex h-full flex-col text-paper">
-      <div className="border-b border-paper/15 px-6 py-6">
-        <Link
-          to="/admin"
-          onClick={() => setDrawerOpen(false)}
-          className="font-script text-4xl leading-none text-paper transition-opacity hover:opacity-80"
-        >
-          {profile?.full_name || 'Anshuman Aryan'}
-        </Link>
-        <div className="mt-2 flex items-center gap-2">
-          <span className="h-px w-6 bg-paper/45" aria-hidden="true" />
-          <p className="text-[9px] font-semibold uppercase tracking-[0.28em] text-paper/60">
-            Content Studio
-          </p>
+      <div className="flex items-start justify-between gap-2 border-b border-paper/15 px-6 py-6">
+        <div className="min-w-0">
+          <Link
+            to="/admin"
+            onClick={() => setDrawerOpen(false)}
+            className="font-script block truncate text-4xl leading-none text-paper transition-opacity hover:opacity-80"
+          >
+            {profile?.full_name || 'Anshuman Aryan'}
+          </Link>
+          <div className="mt-2 flex items-center gap-2">
+            <span className="h-px w-6 bg-paper/45" aria-hidden="true" />
+            <p className="text-[9px] font-semibold uppercase tracking-[0.28em] text-paper/60">
+              Content Studio
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(false)}
+          aria-label="Close admin menu"
+          className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center border border-paper/25 text-paper/80 hover:border-paper hover:text-paper lg:hidden"
+        >
+          <Icon name="close" size={16} strokeWidth={1.6} />
+        </button>
       </div>
 
       <nav className="admin-scroll flex-1 overflow-y-auto px-3 py-5" aria-label="Admin">
@@ -122,10 +162,18 @@ export default function AdminLayout() {
                     className={linkClass(active)}
                     onClick={() => setDrawerOpen(false)}
                   >
-                    <Icon name={item.icon} size={16} strokeWidth={1.4} className="shrink-0 opacity-75 transition-opacity group-hover:opacity-100" />
+                    <Icon
+                      name={item.icon}
+                      size={16}
+                      strokeWidth={1.4}
+                      className="shrink-0 opacity-75 transition-opacity group-hover:opacity-100"
+                    />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.accent && (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full border border-paper/35 text-xs leading-none" aria-hidden="true">
+                      <span
+                        className="flex h-5 w-5 items-center justify-center rounded-full border border-paper/35 text-xs leading-none"
+                        aria-hidden="true"
+                      >
                         ＋
                       </span>
                     )}
@@ -142,7 +190,7 @@ export default function AdminLayout() {
           href="/"
           target="_blank"
           rel="noreferrer"
-          className="flex items-center justify-between rounded-sm px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-paper/70 transition-colors hover:text-paper"
+          className="flex items-center justify-between rounded-sm px-2 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-paper/75 transition-colors hover:text-paper"
         >
           View live site <Icon name="external" size={14} strokeWidth={1.4} />
         </a>
@@ -171,7 +219,7 @@ export default function AdminLayout() {
   )
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] text-ink">
+    <div className="min-h-screen bg-[#f4f5f8] text-ink">
       {/* Desktop collapsible ombre navy sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 hidden w-72 shadow-[8px_0_32px_-18px_rgba(9,20,40,0.55)] transition-transform duration-300 lg:block ${
@@ -181,44 +229,76 @@ export default function AdminLayout() {
         {sidebar}
       </aside>
 
-      {/* Mobile ombre header */}
-      <div className="admin-sidebar-ombre sticky top-0 z-40 flex items-center justify-between px-5 py-3 text-paper lg:hidden">
-        <Link to="/admin" onClick={() => setDrawerOpen(false)} className="font-script text-3xl leading-none">
-          Anshuman Aryan
-        </Link>
-        <button
-          type="button"
-          onClick={() => setDrawerOpen((v) => !v)}
-          aria-expanded={drawerOpen}
-          aria-controls="admin-mobile-nav"
-          className="flex items-center gap-2 rounded-sm border border-paper/30 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-paper"
-        >
-          <Icon name={drawerOpen ? 'close' : 'menu'} size={15} strokeWidth={1.5} />
-          {drawerOpen ? 'Close' : 'Menu'}
-        </button>
-      </div>
-
+      {/* Mobile slide-over drawer */}
       {drawerOpen && (
-        <div id="admin-mobile-nav" className="fixed inset-x-0 bottom-0 top-[57px] z-40 overflow-hidden lg:hidden">
-          {sidebar}
+        <div id="admin-mobile-nav" className="fixed inset-0 z-50 lg:hidden">
+          <div
+            onClick={() => setDrawerOpen(false)}
+            className="absolute inset-0 bg-navy/45 backdrop-blur-[2px]"
+          />
+          <div className="relative h-full w-72 max-w-[85vw] shadow-2xl">{sidebar}</div>
         </div>
       )}
 
       <div className={`transition-[padding] duration-300 ${desktopCollapsed ? 'lg:pl-0' : 'lg:pl-72'}`}>
-        <div className="hidden items-center gap-3 border-b border-ink/10 bg-[#f6f7fb]/90 px-8 py-3 lg:flex">
-          <button
-            type="button"
-            onClick={() => setDesktopCollapsed((v) => !v)}
-            aria-label={desktopCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!desktopCollapsed}
-            className="inline-flex items-center gap-2 border border-ink/15 bg-white px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink/75 transition-colors hover:border-ink hover:text-ink"
-          >
-            <Icon name={desktopCollapsed ? 'menu' : 'close'} size={14} strokeWidth={1.6} />
-            <span>{desktopCollapsed ? 'Menu' : 'Hide menu'}</span>
-          </button>
-          <span className="text-[10px] uppercase tracking-[0.22em] text-ink/40">Content Studio</span>
-        </div>
-        <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 md:py-10">
+        {/* Unified sticky studio top bar */}
+        <header className="sticky top-0 z-30 flex h-[61px] items-center justify-between gap-3 border-b border-navy/10 bg-white/95 px-4 backdrop-blur-md sm:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-expanded={drawerOpen}
+              aria-controls="admin-mobile-nav"
+              aria-label="Toggle admin menu"
+              className="flex h-9 w-9 shrink-0 items-center justify-center border border-navy/20 text-navy transition-colors hover:border-navy hover:bg-navy hover:text-paper lg:hidden"
+            >
+              <Icon name={drawerOpen ? 'close' : 'menu'} size={17} strokeWidth={1.6} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDesktopCollapsed((v) => !v)}
+              aria-label={desktopCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!desktopCollapsed}
+              className="hidden h-9 w-9 shrink-0 items-center justify-center border border-navy/15 bg-white text-navy/80 transition-colors hover:border-navy hover:bg-navy hover:text-paper lg:flex"
+            >
+              <Icon name={desktopCollapsed ? 'menu' : 'close'} size={16} strokeWidth={1.6} />
+            </button>
+
+            <div className="flex min-w-0 items-center gap-2 text-[11px] uppercase tracking-[0.18em]">
+              <Link to="/admin" className="hidden text-slate-blue hover:text-navy sm:inline">
+                Studio
+              </Link>
+              <span className="hidden text-navy/25 sm:inline" aria-hidden="true">
+                /
+              </span>
+              <span className="truncate font-semibold text-navy">{pageLabel}</span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <a
+              href="/"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden items-center gap-1.5 border border-navy/15 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-navy/75 transition-colors hover:border-navy hover:text-navy sm:inline-flex"
+            >
+              <span>View site</span>
+              <Icon name="external" size={12} strokeWidth={1.6} />
+            </a>
+            {location.pathname !== '/admin/new' && (
+              <Link
+                to="/admin/new"
+                className="inline-flex items-center gap-1.5 border border-navy bg-navy px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-paper transition-colors hover:bg-royal"
+              >
+                <Icon name="edit" size={13} strokeWidth={1.6} />
+                <span className="hidden sm:inline">Write article</span>
+                <span className="sm:hidden">Write</span>
+              </Link>
+            )}
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-6xl px-4 py-7 sm:px-8 md:py-10">
           <Outlet />
         </main>
       </div>

@@ -96,7 +96,8 @@ function Shell() {
 
   if (isAdminArea) {
     return (
-      <div className="min-h-screen bg-[#f6f7fb]">
+      <div className="min-h-screen bg-[#f4f5f8]">
+        <ScrollToTop />
         <Suspense fallback={<PageLoader />}>
           <AnimatedRoutes />
         </Suspense>
@@ -112,7 +113,7 @@ function Shell() {
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
       />
-      <main className="flex-1 overflow-x-hidden">
+      <main className="flex-1 overflow-x-clip">
         <Suspense fallback={<PageLoader />}>
           <AnimatedRoutes />
         </Suspense>

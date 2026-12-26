@@ -24,7 +24,13 @@ export default function ProtectedRoute({ children }) {
   }
 
   if (!session) {
-    return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
+    return (
+      <Navigate
+        to="/admin/login"
+        replace
+        state={{ from: location.pathname + location.search }}
+      />
+    )
   }
 
   if (!isAdmin) {

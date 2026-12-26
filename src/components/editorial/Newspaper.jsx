@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { useReducedMotion } from 'motion/react'
@@ -62,7 +62,7 @@ function Masthead({ siteName, sectionLabel = 'All sections', issueNumber = '01',
     <header className={compact ? 'mb-6' : 'mb-8'}>
       <div className="np-rule-light flex flex-wrap items-center justify-between gap-2 pb-2 text-[9px] uppercase tracking-[0.22em]">
         <span>Vol. I · No. {issueNumber}</span>
-        <span>{sectionLabel} · Daily Edition</span>
+        <span>{sectionLabel} · Weekly Edition</span>
         <span>{editionDate}</span>
       </div>
       <div className="py-4 text-center sm:py-5">
@@ -308,10 +308,24 @@ function BalancedStories({ rest, startIndex, onOpen }) {
   )
 }
 
-function NewspaperSheet({ items, startIndex, siteName, sectionLabel, issueNumber, pageIndex, pageCount, onOpen, onCornerClick, showCorner, turning }) {
+function NewspaperSheet({
+  items,
+  startIndex,
+  siteName,
+  sectionLabel,
+  issueNumber,
+  pageIndex,
+  pageCount,
+  onOpen,
+  onNextClick,
+  onPrevClick,
+  showNext,
+  showPrev,
+  turning,
+}) {
   const [lead, ...rest] = items
   return (
-    <div className="newsprint relative border border-[#141414]/25 px-5 py-6 shadow-[0_2px_10px_rgba(0,0,0,0.12)] sm:px-8 sm:py-8 md:px-10 md:py-10">
+    <div className="newsprint relative border border-[#141414]/25 px-5 pb-14 pt-6 sm:px-8 sm:pb-16 sm:pt-8 md:px-10 md:pb-16 md:pt-10">
       <Masthead siteName={siteName} sectionLabel={sectionLabel} issueNumber={issueNumber} />
 
       {lead && <LeadStory article={lead} index={startIndex} onOpen={onOpen} />}
@@ -326,17 +340,62 @@ function NewspaperSheet({ items, startIndex, siteName, sectionLabel, issueNumber
         <span>By {siteName || 'Anshuman Aryan'}</span>
       </footer>
 
-      {showCorner && (
+      {/* Top-right dog-ear corner (Next page) */}
+      {showNext && (
         <button
           type="button"
-          onClick={onCornerClick}
+          onClick={(e) => {
+            e.stopPropagation()
+            onNextClick?.()
+          }}
           disabled={turning}
-          aria-label="Turn to next page"
-          className="np-turn-corner group absolute right-0 top-0 z-20 h-12 w-12 sm:h-20 sm:w-20"
+          aria-label="Turn to next page (top corner)"
+          title="Click to turn page"
+          className="np-turn-corner group absolute right-0 top-0 z-30 h-14 w-14 sm:h-20 sm:w-20"
         >
-          <span className="np-turn-corner-fold" aria-hidden="true" />
-          <span className="absolute bottom-1.5 right-2 text-[8px] font-bold uppercase tracking-[0.12em] opacity-60 transition-opacity group-hover:opacity-100">
-            Turn
+          <span className="np-turn-corner-fold-tr" aria-hidden="true" />
+          <span className="pointer-events-none absolute right-1.5 top-1.5 text-[8px] font-bold uppercase tracking-[0.12em] text-[#141414]/75 transition-opacity group-hover:text-[#141414]">
+            Next
+          </span>
+        </button>
+      )}
+
+      {/* Bottom-right Moon+ Reader dog-ear corner (Next page) */}
+      {showNext && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onNextClick?.()
+          }}
+          disabled={turning}
+          aria-label="Turn to next page (bottom corner)"
+          title="Click to peel to next page"
+          className="np-turn-corner group absolute bottom-0 right-0 z-30 h-16 w-16 sm:h-24 sm:w-24"
+        >
+          <span className="np-turn-corner-fold-br" aria-hidden="true" />
+          <span className="pointer-events-none absolute bottom-1.5 right-2 text-[8px] font-bold uppercase tracking-[0.12em] text-[#141414]/80 transition-opacity group-hover:text-[#141414]">
+            Turn →
+          </span>
+        </button>
+      )}
+
+      {/* Bottom-left Moon+ Reader dog-ear corner (Previous page) */}
+      {showPrev && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onPrevClick?.()
+          }}
+          disabled={turning}
+          aria-label="Turn to previous page (bottom corner)"
+          title="Click to turn back"
+          className="np-turn-corner group absolute bottom-0 left-0 z-30 h-16 w-16 sm:h-24 sm:w-24"
+        >
+          <span className="np-turn-corner-fold-bl" aria-hidden="true" />
+          <span className="pointer-events-none absolute bottom-1.5 left-2 text-[8px] font-bold uppercase tracking-[0.12em] text-[#141414]/80 transition-opacity group-hover:text-[#141414]">
+            ← Back
           </span>
         </button>
       )}
@@ -470,7 +529,14 @@ function ArticleSheet({ article, pageIndex, sectionLabel, issueNumber, onClose, 
   )
 }
 
-export default function Newspaper({ articles = [], siteName, loading, error }) {
+export default function Newspaper({
+  articles = [],
+  siteName,
+  loading,
+  error,
+  demoMode = false,
+  onToggleDemo,
+}) {
   const reduceMotion = useReducedMotion()
   const { categories } = useCategories()
   const [section, setSection] = useState('all')
@@ -529,14 +595,40 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
     [openArticle, isTurning, safeIndex, pages.length, reduceMotion]
   )
 
-  function finishTurn() {
+  const finishTurn = useCallback(() => {
+    setTurn((current) => {
+      if (!current) return null
+      setPageIndex(current.to)
+      return null
+    })
+  }, [])
+
+  // Safety timeout guarantees a turn always completes even if animationend is skipped.
+  useEffect(() => {
     if (!turn) return
-    setPageIndex(turn.to)
-    setTurn(null)
-  }
+    const timer = window.setTimeout(finishTurn, 780)
+    return () => window.clearTimeout(timer)
+  }, [turn, finishTurn])
+
+  // Keyboard arrows to flip pages when not typing inside an input.
+  useEffect(() => {
+    function onKey(e) {
+      if (openArticle || isTurning) return
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowRight') turnPage(1)
+      if (e.key === 'ArrowLeft') turnPage(-1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openArticle, isTurning, turnPage])
 
   async function openStory(article) {
     if (swiped.current) return
+    if (article.is_demo) {
+      setOpenArticle(article)
+      return
+    }
     setLoadingArticle(true)
     const { data } = await supabase.from('articles').select('*').eq('id', article.id).maybeSingle()
     setOpenArticle(data || article)
@@ -569,14 +661,39 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
         <div className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <SectionHead
             eyebrow="The Articles"
-            title="The daily edition"
+            title="The weekly edition"
             className="max-w-xl"
           />
           <p className="max-w-sm text-sm leading-relaxed text-charcoal/70">
-            Every story, set in black and white like a printed broadsheet. Choose a section below,
-            turn the page, or open an article to read it in the same edition.
+            Every story, set in black and white like a printed weekly broadsheet. Choose a section
+            below, turn the page, or open an article to read it in the same edition.
           </p>
         </div>
+
+        {(demoMode || (import.meta.env.DEV && !loading && articles.length < 7 && onToggleDemo)) && (
+          <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 border border-navy/20 bg-paper px-4 py-2.5 text-xs text-navy">
+            <span>
+              {demoMode
+                ? `Previewing ${articles.length} demo articles (${pages.length} broadsheet ${pages.length === 1 ? 'page' : 'pages'}) — turn pages with Next, corner click, or swipe.`
+                : `Only ${articles.length} live ${articles.length === 1 ? 'article' : 'articles'} found — load 15 demo stories to test multi-page turning.`}
+            </span>
+            {onToggleDemo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSection('all')
+                  setPageIndex(0)
+                  setTurn(null)
+                  setOpenArticle(null)
+                  onToggleDemo()
+                }}
+                className="shrink-0 border border-navy px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-navy transition-colors hover:bg-navy hover:text-paper"
+              >
+                {demoMode ? 'Show live only' : 'Load demo edition'}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Newspaper subsections + subtle archive search */}
         <div className="no-print mb-6 flex flex-col gap-3 border-y border-[#141414]/25 py-3 md:flex-row md:items-center md:justify-between">
@@ -669,7 +786,13 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
                 issueNumber={issueNumber}
                 onClose={() => setOpenArticle(null)}
                 bookmarkControl={
-                  <BookmarkButton articleId={openArticle.id} variant="newsprint" />
+                  openArticle.is_demo ? (
+                    <span className="border border-[#141414]/35 px-2.5 py-0.5 text-[9px] uppercase tracking-[0.18em] opacity-70">
+                      Demo story
+                    </span>
+                  ) : (
+                    <BookmarkButton articleId={openArticle.id} variant="newsprint" />
+                  )
                 }
               />
             ) : (
@@ -679,33 +802,33 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
                 onTouchEnd={onTouchEnd}
                 aria-label={`Newspaper edition, page ${safeIndex + 1} of ${pages.length}`}
               >
-                {/* Underlying sheet revealed during a turn, or the active sheet at rest */}
-                <div className={isTurning ? 'np-sheet-base' : ''}>
+                {/* Base sheet underneath the peeling curl */}
+                <div className="np-sheet-base">
                   <NewspaperSheet
-                    items={pages[turn ? turn.to : safeIndex]}
-                    startIndex={(turn ? turn.to : safeIndex) * PER_PAGE}
+                    items={pages[turn ? (turn.kind === 'prev' ? turn.from : turn.to) : safeIndex]}
+                    startIndex={(turn ? (turn.kind === 'prev' ? turn.from : turn.to) : safeIndex) * PER_PAGE}
                     siteName={siteName}
                     sectionLabel={sectionLabel}
                     issueNumber={issueNumber}
-                    pageIndex={turn ? turn.to : safeIndex}
+                    pageIndex={turn ? (turn.kind === 'prev' ? turn.from : turn.to) : safeIndex}
                     pageCount={pages.length}
                     onOpen={openStory}
-                    onCornerClick={() => turnPage(1)}
-                    showCorner={!isTurning && safeIndex < pages.length - 1}
+                    onNextClick={() => turnPage(1)}
+                    onPrevClick={() => turnPage(-1)}
+                    showNext={!isTurning && safeIndex < pages.length - 1}
+                    showPrev={!isTurning && safeIndex > 0}
                     turning={isTurning}
                   />
                 </div>
 
+                {/* Moon+ Reader / Apple Books realistic curling page layer */}
                 {turn && (
                   <div
                     key={`${turn.kind}-${turn.from}-${turn.to}`}
-                    className={`np-sheet ${turn.kind === 'next' ? 'turn-next' : 'turn-prev'}`}
-                    onAnimationEnd={(e) => {
-                      if (e.currentTarget === e.target) finishTurn()
-                    }}
                     aria-hidden="true"
                   >
-                    <div className="np-face">
+                    <div className={`np-under-shadow ${turn.kind === 'next' ? 'turn-next' : 'turn-prev'}`} />
+                    <div className={`np-peel ${turn.kind === 'next' ? 'turn-next' : 'turn-prev'}`}>
                       <NewspaperSheet
                         items={pages[turn.kind === 'next' ? turn.from : turn.to]}
                         startIndex={(turn.kind === 'next' ? turn.from : turn.to) * PER_PAGE}
@@ -715,13 +838,15 @@ export default function Newspaper({ articles = [], siteName, loading, error }) {
                         pageIndex={turn.kind === 'next' ? turn.from : turn.to}
                         pageCount={pages.length}
                         onOpen={() => {}}
-                        showCorner={false}
+                        showNext={false}
+                        showPrev={false}
                         turning
                       />
                     </div>
-                    <div className="np-face-back" />
-                    <div className="np-shade" />
-                    <div className="np-curl-corner" />
+                    <div
+                      className={`np-cylinder ${turn.kind === 'next' ? 'turn-next' : 'turn-prev'}`}
+                      onAnimationEnd={finishTurn}
+                    />
                   </div>
                 )}
               </div>

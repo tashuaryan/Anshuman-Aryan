@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { useArticles } from '../hooks/useArticles'
 import { usePortfolio } from '../hooks/usePortfolio'
@@ -7,6 +7,7 @@ import { useSettings } from '../hooks/useSettings'
 import { useSEO } from '../hooks/useSEO'
 import { supabase } from '../lib/supabase'
 import { getEditorial } from '../lib/editorial'
+import { demoArticles } from '../lib/demoArticles'
 import Reveal from '../components/Reveal'
 import Icon from '../components/Icons'
 import Newspaper from '../components/editorial/Newspaper'
@@ -17,12 +18,25 @@ const ALT_DESK_IMAGE = '/images/desk-alt.jpg'
 const PORTRAIT_IMAGE = '/images/portrait.jpg'
 
 export default function Home() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const { settings } = useSettings()
   const { articles, loading, error } = useArticles()
   const { portfolio } = usePortfolio()
   const ed = getEditorial(settings)
   const [email, setEmail] = useState('')
   const [subscribeState, setSubscribeState] = useState({ status: '', message: '' })
+  const demoParam = searchParams.get('demo')
+  const autoDemo =
+    import.meta.env.DEV && !loading && articles.length < 7 && demoParam !== '0'
+  const demoMode = demoParam === '1' || autoDemo
+  const newspaperArticles = demoMode ? demoArticles : articles
+
+  function toggleDemoMode() {
+    const next = new URLSearchParams(searchParams)
+    if (demoMode) next.set('demo', '0')
+    else next.set('demo', '1')
+    setSearchParams(next, { replace: true })
+  }
 
   useSEO({
     title: settings.seo?.title || `${settings.site_name} — Writer`,
@@ -344,12 +358,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 8. ARTICLES — BLACK & WHITE NEWSPAPER */}
+      {/* 8. ARTICLES — BLACK & WHITE WEEKLY NEWSPAPER */}
       <Newspaper
-        articles={articles}
+        articles={newspaperArticles}
         siteName={settings.site_name}
-        loading={loading}
-        error={error}
+        loading={demoMode ? false : loading}
+        error={demoMode ? null : error}
+        demoMode={demoMode}
+        onToggleDemo={toggleDemoMode}
       />
 
       {/* 8B. TRAVEL DUMP & SONG OF THE WEEK */}

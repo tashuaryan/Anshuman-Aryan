@@ -1,4 +1,5 @@
 import Icon from './Icons'
+import { safeExternalUrl } from '../lib/utils'
 
 const CONNECTORS = [
   { key: 'reddit', label: 'Reddit discussion', shortLabel: 'Reddit' },
@@ -9,16 +10,10 @@ const CONNECTORS = [
   { key: 'source', label: 'Original source', shortLabel: 'Source' },
 ]
 
-function safeHttpUrl(value) {
-  const trimmed = String(value || '').trim()
-  if (!trimmed) return ''
-  return /^https?:\/\//i.test(trimmed) ? trimmed : ''
-}
-
 export default function ArticleConnectors({ links, variant = 'editorial', className = '' }) {
   if (!links || typeof links !== 'object') return null
 
-  const active = CONNECTORS.map((c) => ({ ...c, href: safeHttpUrl(links[c.key]) })).filter(
+  const active = CONNECTORS.map((c) => ({ ...c, href: safeExternalUrl(links[c.key]) })).filter(
     (c) => Boolean(c.href)
   )
 

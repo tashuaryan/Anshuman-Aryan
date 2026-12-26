@@ -44,7 +44,7 @@ export default function Readers() {
           .order('created_at', { ascending: false }),
         supabase
           .from('newsletter_subscribers')
-          .select('id, email, created_at')
+          .select('*')
           .order('created_at', { ascending: false }),
         supabase
           .from('bookmarks')
@@ -52,21 +52,21 @@ export default function Readers() {
           .order('created_at', { ascending: false }),
       ])
       if (cancelled) return
-      const err = p.error || n.error || b.error
-      if (err) setError(err.message)
-      else {
-        setError('')
-        const profileRows = p.data || []
-        const byId = new Map(profileRows.map((row) => [row.id, row]))
-        setProfiles(profileRows)
-        setSubscribers(n.data || [])
-        setBookmarks(
-          (b.data || []).map((row) => ({
-            ...row,
-            profile: byId.get(row.user_id) || null,
-          }))
-        )
-      }
+      const errors = [p.error?.message, n.error?.message, b.error?.message].filter(Boolean)
+      setError(errors.length > 0 ? errors.join(' · ') : '')
+
+      const profileRows = p.error ? [] : p.data || []
+      const byId = new Map(profileRows.map((row) => [row.id, row]))
+      setProfiles(profileRows)
+      setSubscribers(n.error ? [] : n.data || [])
+      setBookmarks(
+        b.error
+          ? []
+          : (b.data || []).map((row) => ({
+              ...row,
+              profile: byId.get(row.user_id) || null,
+            }))
+      )
       setLoading(false)
     }
     load()
@@ -122,10 +122,16 @@ export default function Readers() {
   }
 
   function exportCsv() {
-    const rows = [['email', 'subscribed_at'], ...subscribers.map((s) => [s.email, s.created_at])]
-    const csv = rows
-      .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-      .join('\r\n')
+    const safeCell = (v) => {
+      const str = String(v ?? '')
+      const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str
+      return `"${neutralized.replace(/"/g, '""')}"`
+    }
+    const rows = [
+      ['email', 'subscribed_at', 'unsubscribed_at'],
+      ...subscribers.map((s) => [s.email, s.created_at, s.unsubscribed_at || '']),
+    ]
+    const csv = rows.map((r) => r.map(safeCell).join(',')).join('\r\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
@@ -251,16 +257,11 @@ export default function Readers() {
                   className={inputClass + ' resize-y'}
                 />
               </Field>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <a
-                  href="/rss.xml"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-semibold uppercase tracking-[0.16em] text-accent hover:underline"
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <Button
+                  type="submit"
+                  disabled={sending || subscribers.filter((s) => !s.unsubscribed_at).length === 0}
                 >
-                  Open RSS feed (/rss.xml) ↗
-                </a>
-                <Button type="submit" disabled={sending || subscribers.length === 0}>
                   {sending ? 'Sending…' : 'Send letter'}
                 </Button>
               </div>

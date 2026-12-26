@@ -136,6 +136,20 @@ export default function PublicSidebar({ open, onClose }) {
                 Sections
               </p>
               <div className="space-y-0.5">
+                <Link
+                  to="/#articles"
+                  onClick={onClose}
+                  aria-current={isActiveLink('/#articles') ? 'page' : undefined}
+                  className={linkClass(isActiveLink('/#articles'))}
+                >
+                  <Icon
+                    name="layers"
+                    size={14}
+                    strokeWidth={1.4}
+                    className="shrink-0 opacity-75 transition-opacity group-hover:opacity-100"
+                  />
+                  <span className="truncate">All</span>
+                </Link>
                 {categories.map((c) => {
                   const to = `/category/${c.slug}`
                   const active = isActiveLink(to)
@@ -163,21 +177,21 @@ export default function PublicSidebar({ open, onClose }) {
 
           <div>
             <p className="px-4 pb-2 text-[9px] font-semibold uppercase tracking-[0.26em] text-paper/45">
-              Edition &amp; Life
+              Off the Desk
             </p>
             <div className="space-y-0.5">
-              <Link to="/#articles" onClick={onClose} className={linkClass(isActiveLink('/#articles'))}>
-                <Icon name="book" size={14} strokeWidth={1.4} className="shrink-0 opacity-75" />
-                <span className="truncate">Daily Newspaper</span>
-              </Link>
               <Link to="/#life" onClick={onClose} className={linkClass(isActiveLink('/#life'))}>
-                <Icon name="music" size={14} strokeWidth={1.4} className="shrink-0 opacity-75" />
-                <span className="truncate">Travel &amp; Song of the Week</span>
+                <Icon name="spark" size={14} strokeWidth={1.4} className="shrink-0 opacity-75" />
+                <span className="truncate">Homepage Highlights</span>
               </Link>
-              <a href="/rss.xml" onClick={onClose} className={linkClass(false)}>
-                <Icon name="rss" size={14} strokeWidth={1.4} className="shrink-0 opacity-75" />
-                <span className="truncate">RSS Feed</span>
-              </a>
+              <Link to="/portfolio#travel" onClick={onClose} className={linkClass(location.pathname === '/portfolio' && location.hash === '#travel')}>
+                <Icon name="image" size={14} strokeWidth={1.4} className="shrink-0 opacity-75" />
+                <span className="truncate">Travel Dump</span>
+              </Link>
+              <Link to="/portfolio#song" onClick={onClose} className={linkClass(location.pathname === '/portfolio' && location.hash === '#song')}>
+                <Icon name="music" size={14} strokeWidth={1.4} className="shrink-0 opacity-75" />
+                <span className="truncate">Song of the Week</span>
+              </Link>
             </div>
           </div>
         </nav>

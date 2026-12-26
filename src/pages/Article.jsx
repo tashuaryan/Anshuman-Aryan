@@ -8,6 +8,7 @@ import { useArticles } from '../hooks/useArticles'
 import { useSEO } from '../hooks/useSEO'
 import { useToast } from '../context/ToastContext'
 import { formatDate } from '../lib/utils'
+import { demoArticles } from '../lib/demoArticles'
 import ArticleCard from '../components/ArticleCard'
 import Reveal from '../components/Reveal'
 import SectionTitle from '../components/SectionTitle'
@@ -69,7 +70,10 @@ export default function Article() {
 
   const [state, setState] = useState({ slug: null, article: null, error: null })
   const [fontSize, setFontSize] = useState(() => readFontPref())
-  const loading = state.slug !== slug
+  const demoArticle = demoArticles.find((a) => a.slug === slug) || null
+  const loading = !demoArticle && state.slug !== slug
+  const article = demoArticle || (loading ? null : state.article)
+  const error = demoArticle || loading ? null : state.error
 
   function changeFontSize(next) {
     setFontSize(next)
@@ -79,10 +83,9 @@ export default function Article() {
       // ignore storage errors
     }
   }
-  const article = loading ? null : state.article
-  const error = loading ? null : state.error
 
   useEffect(() => {
+    if (demoArticle) return
     let cancelled = false
 
     async function load() {
@@ -105,13 +108,14 @@ export default function Article() {
     return () => {
       cancelled = true
     }
-  }, [slug, isPreviewRequest])
+  }, [slug, isPreviewRequest, demoArticle])
 
   const canView = article && (article.published || (isPreviewRequest && isAdmin))
   const { articles: related } = useArticles({
-    category: canView ? article.category : undefined,
-    excludeIds: canView ? [article.id] : [],
+    category: canView && !demoArticle ? article.category : undefined,
+    excludeIds: canView && !demoArticle ? [article.id] : [],
     limit: 3,
+    skip: !canView || Boolean(demoArticle),
   })
 
   const pageUrl = typeof window !== 'undefined' ? window.location.href : ''
@@ -178,6 +182,15 @@ export default function Article() {
     <>
       <ReadingProgress totalMinutes={article.reading_minutes} />
       <article className="print-article mx-auto max-w-3xl px-6 py-14 md:py-20">
+        {article.is_demo && (
+          <div className="no-print mb-8 rounded-sm border border-navy/20 bg-mist/60 px-4 py-3 text-sm text-navy">
+            Demo preview article —{' '}
+            <Link to="/?demo=1#articles" className="underline underline-offset-4">
+              back to the weekly demo edition
+            </Link>
+            .
+          </div>
+        )}
         {isPreviewRequest && isAdmin && !article.published && (
           <div className="no-print mb-8 rounded-sm border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Preview mode — this article is not published yet.
@@ -267,7 +280,7 @@ export default function Article() {
         <div className="no-print mt-12 flex flex-wrap items-center justify-between gap-4 border-y border-ink/10 py-5">
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-xs uppercase tracking-[0.2em] text-ink/50">Share this story</span>
-            <BookmarkButton articleId={article.id} />
+            {!article.is_demo && <BookmarkButton articleId={article.id} />}
           </div>
           <div className="flex flex-wrap gap-2 text-xs uppercase tracking-widest">
             <a

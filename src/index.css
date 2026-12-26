@@ -212,9 +212,15 @@ textarea:focus-visible,
 
 /* ---------- Editor canvas ---------- */
 .rich-editor .ProseMirror {
-  min-height: 420px;
-  padding: 1.25rem 1.25rem;
+  min-height: 300px;
+  padding: 1rem;
   outline: none;
+}
+@media (min-width: 640px) {
+  .rich-editor .ProseMirror {
+    min-height: 420px;
+    padding: 1.25rem;
+  }
 }
 .rich-editor .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -291,99 +297,242 @@ textarea:focus-visible,
   break-inside: avoid;
 }
 
-/* Page turn: lift from corner, curl, fold over the left spine with shadow */
+/* Moon+ Reader / iPhone Apple Books realistic paper-curl page turn */
 .np-stage {
-  perspective: 2200px;
-  perspective-origin: 50% 45%;
   position: relative;
-}
-.np-sheet {
-  position: relative;
-  width: 100%;
-  transform-style: preserve-3d;
-  transform-origin: 0% 50%;
-  will-change: transform, box-shadow;
-}
-.np-face {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  position: relative;
-  width: 100%;
-}
-.np-face-back {
-  position: absolute;
-  inset: 0;
-  transform: rotateY(180deg);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  border-radius: 2px;
   background-color: var(--np-paper);
-  background-image: radial-gradient(rgba(20, 20, 20, 0.03) 0.6px, transparent 0.6px);
-  background-size: 4px 4px;
-  border: 1px solid rgba(20, 20, 20, 0.12);
+  box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.35), 0 2px 10px rgba(0, 0, 0, 0.12);
 }
-.np-shade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0.04) 28%, transparent 60%, rgba(0, 0, 0, 0.1) 100%);
-}
-.np-curl-corner {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 96px;
-  height: 96px;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(225deg, rgba(255, 255, 255, 0.9) 0%, rgba(215, 210, 198, 0.95) 45%, rgba(120, 116, 108, 0.35) 100%);
-  clip-path: polygon(100% 0, 0 0, 100% 100%);
-  box-shadow: -6px 6px 14px rgba(0, 0, 0, 0.2);
-  transform-origin: 100% 0%;
-}
-
-.np-sheet.turn-next {
-  animation: np-turn-next 900ms cubic-bezier(0.42, 0.04, 0.32, 1) forwards;
-  z-index: 3;
-}
-.np-sheet.turn-next .np-shade,
-.np-sheet.turn-prev .np-shade {
-  animation: np-shade 900ms ease-in-out forwards;
-}
-.np-sheet.turn-next .np-face-back {
-  animation: np-back-fade 900ms ease-out forwards;
-}
-.np-sheet.turn-next .np-curl-corner {
-  animation: np-corner 900ms ease-out forwards;
-}
-.np-sheet.turn-prev {
-  animation: np-turn-prev 900ms cubic-bezier(0.42, 0.04, 0.32, 1) forwards;
-  z-index: 3;
-}
-
 .np-sheet-base {
   position: relative;
   z-index: 1;
 }
 
-/* Folded top-right corner that initiates a page turn */
+/* Outgoing/incoming sheet smoothly peeled strictly inside page bounds */
+.np-peel {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  will-change: clip-path;
+}
+.np-peel.turn-next {
+  animation: np-peel-next 740ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+.np-peel.turn-prev {
+  animation: np-peel-prev 740ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+/* Soft shadow swept across the revealed page right behind the curling edge */
+.np-under-shadow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  will-change: transform, opacity;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.34) 0%,
+    rgba(0, 0, 0, 0.16) 14%,
+    rgba(0, 0, 0, 0.04) 32%,
+    transparent 52%
+  );
+}
+.np-under-shadow.turn-next {
+  animation: np-shadow-next 740ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+.np-under-shadow.turn-prev {
+  animation: np-shadow-prev 740ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+/* Curled backside paper cylinder riding directly on the moving fold edge */
+.np-cylinder {
+  position: absolute;
+  top: -3%;
+  bottom: -3%;
+  left: 0;
+  width: clamp(58px, 12vw, 132px);
+  z-index: 4;
+  pointer-events: none;
+  will-change: left, transform, opacity;
+  background:
+    radial-gradient(rgba(20, 20, 20, 0.04) 0.7px, transparent 0.7px),
+    linear-gradient(
+      90deg,
+      rgba(20, 20, 20, 0.22) 0%,
+      #cbc5b7 10%,
+      #e9e4d9 32%,
+      #faf8f2 56%,
+      #ddd7c8 80%,
+      #bfb8aa 94%,
+      rgba(20, 20, 20, 0.28) 100%
+    );
+  background-size: 4px 4px, 100% 100%;
+  box-shadow:
+    16px 0 34px -4px rgba(0, 0, 0, 0.38),
+    -12px 0 24px -6px rgba(0, 0, 0, 0.26);
+  transform-origin: center center;
+}
+.np-cylinder::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    transparent 24%,
+    transparent 76%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+}
+.np-cylinder.turn-next {
+  animation: np-cylinder-next 740ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+.np-cylinder.turn-prev {
+  animation: np-cylinder-prev 740ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+@keyframes np-peel-next {
+  0% {
+    clip-path: inset(0 0% 0 0);
+  }
+  100% {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes np-peel-prev {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+@keyframes np-cylinder-next {
+  0% {
+    left: 100%;
+    opacity: 0;
+    transform: translateX(-18%) skewY(-1deg) scaleX(0.55);
+  }
+  10% {
+    opacity: 1;
+    transform: translateX(-35%) skewY(-2deg) scaleX(0.95);
+  }
+  45% {
+    opacity: 1;
+    transform: translateX(-50%) skewY(-1.4deg) scaleX(1.12);
+  }
+  85% {
+    opacity: 0.95;
+    transform: translateX(-60%) skewY(-0.6deg) scaleX(0.85);
+  }
+  100% {
+    left: -140px;
+    opacity: 0;
+    transform: translateX(-80%) skewY(0deg) scaleX(0.5);
+  }
+}
+@keyframes np-cylinder-prev {
+  0% {
+    left: -140px;
+    opacity: 0;
+    transform: translateX(-20%) skewY(1deg) scaleX(0.55);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(-35%) skewY(1.8deg) scaleX(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-48%) skewY(1.2deg) scaleX(1.1);
+  }
+  88% {
+    opacity: 0.92;
+    transform: translateX(-58%) skewY(0.5deg) scaleX(0.82);
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+    transform: translateX(0%) skewY(0deg) scaleX(0.5);
+  }
+}
+@keyframes np-shadow-next {
+  0% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-40%);
+  }
+}
+@keyframes np-shadow-prev {
+  0% {
+    opacity: 0;
+    transform: translateX(-40%);
+  }
+  18% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+/* Clickable Moon+ Reader folded dog-ear corners */
 .np-turn-corner {
   cursor: pointer;
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
 }
-.np-turn-corner-fold {
+.np-turn-corner-fold-tr,
+.np-turn-corner-fold-br,
+.np-turn-corner-fold-bl {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(225deg, #e4dfd4 0%, #f1eee6 46%, #d4cfc3 47%, #c3bdb0 100%);
-  clip-path: polygon(100% 0, 0 0, 100% 100%);
-  box-shadow: -4px 4px 10px rgba(0, 0, 0, 0.16);
-  transform-origin: 100% 0%;
-  transition: transform 320ms ease;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), filter 260ms ease;
 }
-.np-turn-corner:hover .np-turn-corner-fold {
-  transform: scale(1.18) rotate(-5deg);
+.np-turn-corner-fold-tr {
+  background: linear-gradient(225deg, #dcd6c8 0%, #efece4 45%, #c6bfb0 49%, #aba394 100%);
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+  box-shadow: -5px 5px 14px rgba(0, 0, 0, 0.2);
+  transform-origin: 100% 0%;
+}
+.np-turn-corner-fold-br {
+  background: linear-gradient(315deg, #d7d1c3 0%, #f5f2ea 45%, #c9c2b2 49%, #a79f90 100%);
+  clip-path: polygon(100% 100%, 0 100%, 100% 0);
+  box-shadow: -6px -6px 18px rgba(0, 0, 0, 0.22);
+  transform-origin: 100% 100%;
+}
+.np-turn-corner-fold-bl {
+  background: linear-gradient(45deg, #d7d1c3 0%, #f5f2ea 45%, #c9c2b2 49%, #a79f90 100%);
+  clip-path: polygon(0 100%, 100% 100%, 0 0);
+  box-shadow: 6px -6px 18px rgba(0, 0, 0, 0.2);
+  transform-origin: 0% 100%;
+}
+.np-turn-corner:hover .np-turn-corner-fold-tr {
+  transform: scale(1.18) rotate(-4deg);
+}
+.np-turn-corner:hover .np-turn-corner-fold-br {
+  transform: scale(1.2) rotate(4deg);
+}
+.np-turn-corner:hover .np-turn-corner-fold-bl {
+  transform: scale(1.18) rotate(-4deg);
 }
 
 .newsprint .article-content {
@@ -416,69 +565,6 @@ textarea:focus-visible,
     column-count: 1;
     column-rule: none;
   }
-}
-
-@keyframes np-turn-next {
-  0% {
-    transform: rotateY(0deg) rotateZ(0deg) translateZ(0);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-  }
-  22% {
-    transform: rotateY(-20deg) rotateZ(-0.8deg) translateZ(26px);
-    box-shadow: 16px 12px 30px rgba(0, 0, 0, 0.2);
-  }
-  48% {
-    transform: rotateY(-72deg) rotateZ(-1.4deg) translateZ(42px);
-    box-shadow: 28px 14px 46px rgba(0, 0, 0, 0.28);
-  }
-  76% {
-    transform: rotateY(-132deg) rotateZ(-0.5deg) translateZ(18px);
-    box-shadow: -14px 10px 34px rgba(0, 0, 0, 0.2);
-  }
-  100% {
-    transform: rotateY(-180deg) rotateZ(0deg) translateZ(0);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  }
-}
-@keyframes np-turn-prev {
-  0% {
-    transform: rotateY(-180deg) rotateZ(0deg) translateZ(0);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  }
-  24% {
-    transform: rotateY(-140deg) rotateZ(0.6deg) translateZ(24px);
-    box-shadow: -18px 12px 34px rgba(0, 0, 0, 0.22);
-  }
-  52% {
-    transform: rotateY(-64deg) rotateZ(1deg) translateZ(40px);
-    box-shadow: 24px 14px 44px rgba(0, 0, 0, 0.28);
-  }
-  78% {
-    transform: rotateY(-16deg) rotateZ(0.4deg) translateZ(18px);
-    box-shadow: 12px 10px 26px rgba(0, 0, 0, 0.18);
-  }
-  100% {
-    transform: rotateY(0deg) rotateZ(0deg) translateZ(0);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-  }
-}
-@keyframes np-shade {
-  0% { opacity: 0; }
-  25% { opacity: 0.85; }
-  60% { opacity: 0.55; }
-  100% { opacity: 0; }
-}
-@keyframes np-back-fade {
-  0%, 45% { opacity: 0.35; }
-  75% { opacity: 0.12; }
-  100% { opacity: 0; }
-}
-@keyframes np-corner {
-  0% { opacity: 0; transform: scale(0.4) rotate(0deg); }
-  18% { opacity: 0.95; transform: scale(0.7) rotate(-4deg); }
-  45% { opacity: 0.5; transform: scale(1.15) rotate(-12deg); }
-  70% { opacity: 0; transform: scale(1.4) rotate(-18deg); }
-  100% { opacity: 0; transform: scale(1.4) rotate(-18deg); }
 }
 
 /* ---------- Ombre navy-blue sidebar ---------- */

@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useSettings } from '../hooks/useSettings'
 import { useCategories } from '../hooks/useCategories'
+import { useAuth } from '../context/AuthContext'
+import { safeExternalUrl } from '../lib/utils'
 import Icon from './Icons'
 
 const socialFields = [
@@ -12,7 +14,10 @@ const socialFields = [
 export default function Footer() {
   const { settings } = useSettings()
   const { categories } = useCategories()
-  const socials = socialFields.filter(([key]) => settings.social?.[key])
+  const { isAdmin } = useAuth()
+  const socials = socialFields
+    .map(([key, label]) => [key, label, safeExternalUrl(settings.social?.[key])])
+    .filter(([, , url]) => Boolean(url))
   const copyrightYear = new Date().getFullYear()
 
   return (
@@ -48,14 +53,6 @@ export default function Footer() {
             <li><Link to="/portfolio" className="transition-colors hover:text-paper">Portfolio</Link></li>
             <li><Link to="/about" className="transition-colors hover:text-paper">About</Link></li>
             <li><Link to="/#contact" className="transition-colors hover:text-paper">Contact</Link></li>
-            <li>
-              <a
-                href="/rss.xml"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-paper"
-              >
-                <Icon name="rss" size={13} /> RSS feed
-              </a>
-            </li>
           </ul>
         </div>
 
@@ -63,10 +60,10 @@ export default function Footer() {
           <p className="eyebrow text-mist/60">Elsewhere</p>
           {socials.length > 0 ? (
             <ul className="mt-5 space-y-3 text-sm text-paper/75">
-              {socials.map(([key, label]) => (
+              {socials.map(([key, label, url]) => (
                 <li key={key}>
                   <a
-                    href={settings.social[key]}
+                    href={url}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="inline-flex items-center gap-1.5 transition-colors hover:text-paper"
@@ -115,11 +112,11 @@ export default function Footer() {
             <p>{settings.footer?.note}</p>
             <span className="hidden text-paper/25 sm:inline" aria-hidden="true">·</span>
             <Link
-              to="/admin/login"
+              to={isAdmin ? '/admin' : '/admin/login'}
               className="inline-flex items-center gap-1.5 text-paper/65 transition-colors hover:text-paper"
             >
               <Icon name="shield" size={12} strokeWidth={1.6} />
-              Admin login
+              {isAdmin ? 'Admin studio' : 'Admin login'}
             </Link>
           </div>
         </div>

@@ -15,12 +15,15 @@ import {
   fromLocalInput,
   formatDate,
   stripHtml,
+  normalizeExternalUrl,
 } from '../../lib/utils'
 import { defaultCategories } from '../../lib/defaults'
 import RichTextEditor from '../../components/RichTextEditor'
 import ImageField from '../../components/admin/ImageField'
+import ArticleConnectors from '../../components/ArticleConnectors'
 import { Button, Card, Badge, Field, Toggle, inputClass, labelClass } from '../../components/admin/AdminUI'
 import { PageLoader } from '../../components/Loading'
+import Icon from '../../components/Icons'
 
 const emptyForm = {
   title: '',
@@ -72,6 +75,120 @@ function readBackup(id) {
   }
 }
 
+function nextSundayIso() {
+  const d = new Date()
+  const day = d.getDay()
+  const diff = day === 0 ? 7 : 7 - day
+  d.setDate(d.getDate() + diff)
+  d.setHours(9, 0, 0, 0)
+  return d.toISOString()
+}
+
+function tomorrowNineIso() {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  d.setHours(9, 0, 0, 0)
+  return d.toISOString()
+}
+
+function MediaPickerModal({ open, onClose, onSelect, title = 'Choose from Media Library' }) {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      const { data } = await supabase
+        .from('media')
+        .select('id, url, name, alt, created_at')
+        .order('created_at', { ascending: false })
+        .limit(60)
+      if (!cancelled) {
+        setItems(data || [])
+        setLoading(false)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
+  if (!open) return null
+
+  const filtered = items.filter((m) => {
+    const q = query.trim().toLowerCase()
+    if (!q) return true
+    return (m.name || '').toLowerCase().includes(q) || (m.alt || '').toLowerCase().includes(q)
+  })
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div onClick={onClose} className="absolute inset-0 bg-navy/50 backdrop-blur-[2px]" />
+      <div className="relative z-10 flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-md border border-navy/15 bg-white shadow-2xl">
+        <header className="flex items-center justify-between gap-3 border-b border-navy/10 px-5 py-4">
+          <h2 className="font-display text-2xl text-navy">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close media picker"
+            className="flex h-8 w-8 items-center justify-center border border-navy/20 text-navy hover:bg-navy hover:text-paper"
+          >
+            <Icon name="close" size={16} />
+          </button>
+        </header>
+        <div className="border-b border-navy/10 px-5 py-3">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search uploaded images…"
+            className={inputClass + ' !mt-0'}
+          />
+        </div>
+        <div className="flex-1 overflow-y-auto p-5">
+          {loading ? (
+            <p className="py-12 text-center text-sm text-charcoal/55">Loading media…</p>
+          ) : filtered.length === 0 ? (
+            <p className="py-12 text-center text-sm text-charcoal/55">
+              No images found. Upload one from the editor or Media Library.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {filtered.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onSelect(item)
+                    onClose()
+                  }}
+                  className="group overflow-hidden rounded-sm border border-navy/15 bg-paper text-left transition-all hover:border-navy hover:shadow-md"
+                >
+                  <div className="aspect-[4/3] overflow-hidden bg-mist">
+                    <img
+                      src={item.url}
+                      alt={item.alt || item.name}
+                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                      loading="lazy"
+                    />
+                  </div>
+                  <p className="truncate px-2 py-1.5 text-[11px] font-medium text-navy">
+                    {item.name || 'Image'}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function Editor() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -87,14 +204,15 @@ export default function Editor() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
-  const [previewMode, setPreviewMode] = useState(false)
+  const [viewMode, setViewMode] = useState('write') // write | split | preview
+  const [previewStyle, setPreviewStyle] = useState('newsprint') // editorial | newsprint
+  const [mediaTarget, setMediaTarget] = useState(null) // 'cover' | 'body' | null
   const [backup, setBackup] = useState(() => readBackup(id))
   const [lastBackupAt, setLastBackupAt] = useState(null)
   const now = useNow()
 
-  useSEO({ title: `${id ? 'Edit article' : 'New article'} — Content Studio` })
+  useSEO({ title: `${id ? 'Edit article' : 'Write article'} — Content Studio` })
 
-  // Load existing article
   useEffect(() => {
     if (!id) return
     let cancelled = false
@@ -143,15 +261,11 @@ export default function Editor() {
     }
   }, [id])
 
-  // Debounced local backup while editing (protects unsaved work)
   useEffect(() => {
     if (!dirty || loading) return
     const timer = setTimeout(() => {
       try {
-        localStorage.setItem(
-          backupKey(id),
-          JSON.stringify({ form, savedAt: Date.now() })
-        )
+        localStorage.setItem(backupKey(id), JSON.stringify({ form, savedAt: Date.now() }))
         setLastBackupAt(new Date())
       } catch {
         // storage full / unavailable
@@ -160,7 +274,6 @@ export default function Editor() {
     return () => clearTimeout(timer)
   }, [form, dirty, loading, id])
 
-  // Warn before closing tab with unsaved changes
   useEffect(() => {
     if (!dirty) return
     function onBeforeUnload(e) {
@@ -223,9 +336,21 @@ export default function Editor() {
       ? 'Schedule'
       : 'Publish'
 
+  const checklist = [
+    { label: 'Headline added', ok: form.title.trim().length > 0 },
+    { label: 'Standfirst / summary added', ok: form.summary.trim().length >= 20 },
+    { label: 'Body copy written (100+ words)', ok: words >= 100 },
+    { label: 'Cover photo added', ok: Boolean(form.image_url.trim()) },
+    { label: 'Tags or sub-topic set', ok: Boolean(form.tags.trim() || form.subcategory) },
+    { label: 'SEO title under 65 chars', ok: (form.seo_title || form.title).length > 0 && (form.seo_title || form.title).length <= 65 },
+  ]
+  const readinessScore = Math.round(
+    (checklist.filter((c) => c.ok).length / checklist.length) * 100
+  )
+
   function restoreBackup() {
     if (!backup?.form) return
-    setForm({ ...emptyForm, ...backup.form })
+    setForm({ ...emptyForm, ...backup.form, social_links: { ...emptyForm.social_links, ...(backup.form.social_links || {}) } })
     setSlugTouched(!!backup.form.slug)
     setDirty(true)
     setBackup(null)
@@ -239,6 +364,20 @@ export default function Editor() {
       // ignore
     }
     setBackup(null)
+  }
+
+  function handleMediaSelect(item) {
+    if (mediaTarget === 'cover') {
+      update('image_url', item.url)
+      toast.success('Cover image selected')
+    } else if (mediaTarget === 'body') {
+      const safeAlt = String(item.alt || item.name || '').replace(/"/g, '&quot;')
+      update(
+        'content',
+        `${form.content || ''}<figure><img src="${item.url}" alt="${safeAlt}" /></figure><p></p>`
+      )
+      toast.success('Image added to article body')
+    }
   }
 
   async function save(publishAction) {
@@ -294,28 +433,26 @@ export default function Editor() {
     }
     const cleanLinks = {}
     for (const [k] of CONNECTOR_FIELDS) {
-      const val = String(form.social_links?.[k] || '').trim()
-      if (val) cleanLinks[k] = /^https?:\/\//i.test(val) ? val : `https://${val}`
+      const val = normalizeExternalUrl(form.social_links?.[k])
+      if (val) cleanLinks[k] = val
     }
     if (hasConnectorCol || Object.keys(cleanLinks).length > 0) {
       row.social_links = cleanLinks
     }
 
     setSaving(true)
-    let result
-    if (id) {
-      result = await supabase.from('articles').update(row).eq('id', id)
-    } else {
-      result = await supabase
-        .from('articles')
-        .insert({ ...row, author_id: user?.id || null, view_count: 0 })
-    }
+    const result = id
+      ? await supabase.from('articles').update(row).eq('id', id)
+      : await supabase.from('articles').insert({ ...row, author_id: user?.id || null, view_count: 0 })
     setSaving(false)
 
     if (result.error) {
-      const msg = /duplicate key|unique/i.test(result.error.message)
+      const raw = result.error.message || ''
+      const msg = /duplicate key|unique/i.test(raw)
         ? 'That URL slug is already used by another article. Try a different slug.'
-        : result.error.message
+        : /social_links|audio_url|author_name/i.test(raw) && /column|schema cache/i.test(raw)
+          ? 'Please run the latest Supabase migrations (004 and 005) to save connectors, audio URL, or custom byline.'
+          : raw
       setError(msg)
       return
     }
@@ -344,17 +481,86 @@ export default function Editor() {
   if (loading) return <PageLoader label="Loading article…" />
 
   const previewHtml = DOMPurify.sanitize(form.content || '')
+  const previewCard = (
+    <article
+      className={
+        previewStyle === 'newsprint'
+          ? 'newsprint border border-[#141414]/25 p-6 shadow-sm md:p-8'
+          : 'rounded-md border border-navy/10 bg-white p-6 shadow-sm md:p-8'
+      }
+    >
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-current/15 pb-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] opacity-70">
+          {previewStyle === 'newsprint' ? 'Weekly Broadsheet Preview' : 'Editorial Page Preview'}
+        </p>
+        <div className="flex items-center gap-1">
+          {[
+            ['newsprint', 'Newspaper'],
+            ['editorial', 'Editorial'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setPreviewStyle(key)}
+              className={`border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] ${
+                previewStyle === key
+                  ? 'border-current bg-current/15 font-bold'
+                  : 'border-current/25 opacity-65 hover:opacity-100'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <h1 className="font-display text-3xl font-bold leading-tight sm:text-4xl md:text-5xl">
+        {form.title || 'Untitled article'}
+      </h1>
+      <p className="mt-3 text-[10px] uppercase tracking-[0.2em] opacity-70">
+        By {form.author_name || 'Anshuman Aryan'} · {minutes} min read
+      </p>
+      {form.image_url && (
+        <img
+          src={form.image_url}
+          alt=""
+          className={`mt-6 aspect-[16/9] w-full object-cover ${previewStyle === 'newsprint' ? 'np-photo border border-[#141414]/25' : ''}`}
+        />
+      )}
+      {form.summary && (
+        <p className={`mt-6 font-display text-xl leading-relaxed ${previewStyle === 'newsprint' ? 'np-dropcap np-justify' : 'italic text-ink/70'}`}>
+          {form.summary}
+        </p>
+      )}
+      <div
+        className={`article-content mt-6 ${previewStyle === 'newsprint' ? 'newsprint np-justify' : ''}`}
+        dangerouslySetInnerHTML={{ __html: previewHtml }}
+      />
+      <ArticleConnectors
+        links={form.social_links}
+        variant={previewStyle === 'newsprint' ? 'newsprint' : 'editorial'}
+        className="mt-8"
+      />
+    </article>
+  )
 
   return (
     <>
-      {/* Sticky action bar */}
-      <div className="sticky top-0 z-30 -mx-5 mb-6 border-b border-ink/10 bg-[#f6f7fb]/95 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+      <MediaPickerModal
+        open={Boolean(mediaTarget)}
+        onClose={() => setMediaTarget(null)}
+        onSelect={handleMediaSelect}
+        title={mediaTarget === 'cover' ? 'Select cover photo' : 'Insert image from Media Library'}
+      />
+
+      {/* Sticky action bar docked beneath studio header */}
+      <div className="sticky top-[61px] z-20 -mx-4 mb-6 border-b border-navy/10 bg-[#f4f5f8]/95 px-4 py-2.5 backdrop-blur sm:-mx-8 sm:px-8 sm:py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <Link
               to="/admin/articles"
               onClick={handleBack}
-              className="text-xs font-semibold uppercase tracking-[0.18em] text-ink/60 hover:text-accent"
+              className="text-[11px] font-semibold uppercase tracking-[0.18em] text-navy/65 hover:text-navy"
             >
               ← Articles
             </Link>
@@ -363,15 +569,30 @@ export default function Editor() {
             >
               {statusLabel}
             </Badge>
-            <span className="text-xs text-ink/45">
+            <span className="text-xs text-charcoal/50">
               {dirty ? 'Unsaved changes' : lastBackupAt ? 'Saved locally' : 'All changes saved'}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setPreviewMode((v) => !v)}>
-              {previewMode ? 'Back to editing' : 'Preview'}
-            </Button>
+            <div className="inline-flex overflow-hidden rounded-sm border border-navy/20 bg-white">
+              {[
+                ['write', 'Write'],
+                ['split', 'Split'],
+                ['preview', 'Preview'],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setViewMode(key)}
+                  className={`px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                    viewMode === key ? 'bg-navy text-paper' : 'text-navy/65 hover:bg-mist'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <Button variant="outline" size="sm" onClick={() => save(false)} disabled={saving}>
               Save draft
             </Button>
@@ -384,16 +605,22 @@ export default function Editor() {
 
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent">Writing studio</p>
-          <h1 className="mt-1 font-display text-4xl leading-tight">{id ? 'Edit article' : 'New article'}</h1>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-blue">
+            Writing Studio
+          </p>
+          <h1 className="mt-1 font-display text-4xl font-medium leading-tight text-navy">
+            {id ? 'Edit article' : 'Write a new article'}
+          </h1>
         </div>
-        <p className="text-xs text-ink/45">
-          {words.toLocaleString('en-IN')} words · {minutes} min read
+        <p className="text-xs font-medium text-charcoal/55">
+          {words.toLocaleString('en-IN')} words · {minutes} min read · Readiness {readinessScore}%
         </p>
       </div>
 
       {error && (
-        <p className="mb-5 rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+        <p className="mb-5 rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </p>
       )}
 
       {backup && (
@@ -413,88 +640,134 @@ export default function Editor() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={`grid gap-6 ${viewMode === 'split' ? 'lg:grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_340px]'}`}>
         {/* Main column */}
         <div className="min-w-0 space-y-5">
-          <div className="rounded-md border border-ink/10 bg-white p-5">
+          <div className="rounded-md border border-navy/10 bg-white p-5 shadow-[0_1px_3px_rgba(14,30,61,0.04)]">
             <label className="block">
               <span className="sr-only">Title</span>
               <input
                 value={form.title}
                 onChange={(e) => update('title', e.target.value)}
-                placeholder="Article headline…"
-                className="w-full border-none bg-transparent font-display text-4xl leading-tight outline-none placeholder:text-ink/25 md:text-5xl"
+                placeholder="Write a compelling headline…"
+                className="w-full border-none bg-transparent font-display text-3xl font-medium leading-tight text-navy outline-none placeholder:text-navy/25 sm:text-4xl md:text-5xl"
               />
             </label>
 
-            <label className="mt-4 block border-t border-ink/10 pt-4">
-              <span className={labelClass}>Short summary / standfirst</span>
+            <label className="mt-4 block border-t border-navy/10 pt-4">
+              <div className="flex items-center justify-between">
+                <span className={labelClass}>Short summary / standfirst</span>
+                <span className="text-[10px] text-charcoal/45">
+                  {form.summary.length} chars
+                </span>
+              </div>
               <textarea
                 value={form.summary}
                 onChange={(e) => update('summary', e.target.value)}
                 rows={3}
-                placeholder="A short teaser shown on cards, the slider and at the top of the article."
+                placeholder="A short teaser shown on cards, the weekly broadsheet, and at the top of the article."
                 className={inputClass + ' resize-y'}
               />
             </label>
           </div>
 
-          {previewMode ? (
-            <article className="rounded-md border border-ink/10 bg-white p-6 md:p-10">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent">Live preview</p>
-              <h1 className="mt-4 font-display text-4xl leading-tight md:text-5xl">
-                {form.title || 'Untitled article'}
-              </h1>
-              {form.image_url && <img src={form.image_url} alt="" className="mt-6 w-full" />}
-              {form.summary && (
-                <p className="mt-6 font-display text-2xl italic leading-relaxed text-ink/70">{form.summary}</p>
-              )}
-              <div
-                className="article-content mt-6"
-                dangerouslySetInnerHTML={{ __html: previewHtml }}
-              />
-            </article>
-          ) : (
-            <div className={previewMode ? 'hidden' : ''}>
+          {viewMode === 'preview' ? (
+            previewCard
+          ) : viewMode === 'split' ? (
+            <div className="grid gap-5 xl:grid-cols-2">
               <RichTextEditor
                 value={form.content}
                 onChange={(html) => update('content', html)}
                 placeholder="Tell your story…"
+                onOpenMediaPicker={() => setMediaTarget('body')}
               />
+              <div className="xl:sticky xl:top-[128px] xl:max-h-[calc(100vh-150px)] xl:overflow-y-auto">
+                {previewCard}
+              </div>
             </div>
+          ) : (
+            <RichTextEditor
+              value={form.content}
+              onChange={(html) => update('content', html)}
+              placeholder="Tell your story…"
+              onOpenMediaPicker={() => setMediaTarget('body')}
+            />
           )}
         </div>
 
         {/* Sidebar */}
-        <aside className="space-y-5">
+        <aside className={`space-y-5 ${viewMode === 'split' ? 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3 sm:space-y-0' : ''}`}>
+          <Card title="Readiness" description={`${readinessScore}% complete for publishing`}>
+            <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-mist">
+              <div
+                className="h-full bg-navy transition-all duration-300"
+                style={{ width: `${readinessScore}%` }}
+              />
+            </div>
+            <ul className="space-y-2 text-xs text-charcoal/70">
+              {checklist.map((item) => (
+                <li key={item.label} className="flex items-center gap-2">
+                  <span
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${
+                      item.ok ? 'bg-emerald-100 text-emerald-700' : 'bg-mist text-navy/40'
+                    }`}
+                  >
+                    {item.ok ? '✓' : '·'}
+                  </span>
+                  <span className={item.ok ? 'text-navy' : ''}>{item.label}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
           <Card title="Publishing" padded={false}>
             <div className="space-y-4 p-5">
               <Toggle
                 checked={form.featured}
                 onChange={(v) => update('featured', v)}
                 label="Feature in slider"
-                description="Shows in the big slider on home and category pages."
+                description="Shows in the hero slider on category pages."
               />
 
               <label className="block">
-                <span className={labelClass}>Publish date & time</span>
+                <span className={labelClass}>Publish date &amp; time</span>
                 <input
                   type="datetime-local"
                   value={form.published_at}
                   onChange={(e) => update('published_at', e.target.value)}
                   className={inputClass}
                 />
-                <span className="mt-1.5 block text-xs text-ink/45">
-                  Set a future date and press {scheduledFuture ? '“Schedule”' : '“Publish”'} to schedule it.
-                </span>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => update('published_at', toLocalInput(new Date().toISOString()))}
+                    className="border border-navy/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-navy/70 hover:border-navy hover:text-navy"
+                  >
+                    Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update('published_at', toLocalInput(tomorrowNineIso()))}
+                    className="border border-navy/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-navy/70 hover:border-navy hover:text-navy"
+                  >
+                    Tomorrow 9 AM
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update('published_at', toLocalInput(nextSundayIso()))}
+                    className="border border-navy/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-navy/70 hover:border-navy hover:text-navy"
+                  >
+                    Next Sunday
+                  </button>
+                </div>
               </label>
 
-              <div className="rounded-sm bg-sand/70 p-3 text-xs leading-relaxed text-ink/60">
+              <div className="rounded-sm bg-mist/70 p-3 text-xs leading-relaxed text-charcoal/70">
                 {form.published
                   ? scheduledFuture
-                    ? 'This article is scheduled. It will go live automatically at the chosen time.'
-                    : 'This article is live on the website.'
-                  : 'This article is a draft and only visible to admins via preview.'}
+                    ? 'Scheduled — goes live automatically at the chosen time.'
+                    : 'Live on the website right now.'
+                  : 'Saved as a draft (visible only to admins via preview).'}
               </div>
             </div>
           </Card>
@@ -505,11 +778,30 @@ export default function Editor() {
               value={form.image_url}
               onChange={(url) => update('image_url', url)}
             />
+            <div className="mt-3 space-y-2 border-t border-navy/10 pt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => setMediaTarget('cover')}
+              >
+                Choose from Media Library
+              </Button>
+              <Field label="Or paste image URL">
+                <input
+                  type="url"
+                  value={form.image_url}
+                  onChange={(e) => update('image_url', e.target.value)}
+                  placeholder="https://…"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
           </Card>
 
           <Card title="Organise" padded={false}>
             <div className="space-y-4 p-5">
-              <Field label="Category">
+              <Field label="Category / section">
                 <select
                   value={form.category}
                   onChange={(e) => update('category', e.target.value)}
@@ -538,7 +830,7 @@ export default function Editor() {
                 </select>
               </Field>
 
-              <Field label="URL slug" hint="Changing this after publishing will break old links.">
+              <Field label="URL slug" hint="Changing this after publishing breaks old links.">
                 <div className="flex gap-2">
                   <input
                     value={form.slug}
@@ -555,7 +847,7 @@ export default function Editor() {
                       setSlugTouched(true)
                       update('slug', slugify(form.title))
                     }}
-                    className="mt-1.5 shrink-0 rounded-sm border border-ink/15 px-2.5 text-[11px] uppercase tracking-widest text-ink/60 hover:border-accent hover:text-accent"
+                    className="mt-1.5 shrink-0 rounded-sm border border-navy/20 px-2.5 text-[10px] font-semibold uppercase tracking-widest text-navy/70 hover:border-navy hover:text-navy"
                   >
                     Auto
                   </button>
@@ -580,8 +872,9 @@ export default function Editor() {
                 />
               </Field>
 
-              <Field label="Audio narration URL" hint="Optional MP3/M4A link to show a Listen player.">
+              <Field label="Audio narration URL" hint="Optional MP3/M4A link for a Listen player.">
                 <input
+                  type="url"
                   value={form.audio_url}
                   onChange={(e) => update('audio_url', e.target.value)}
                   placeholder="https://…/audio.mp3"
@@ -591,7 +884,7 @@ export default function Editor() {
             </div>
           </Card>
 
-          <Card title="Connectors" description="Link Reddit posts, Instagram reels/posts, threads or source articles.">
+          <Card title="Connectors" description="Link Reddit posts, Instagram reels/posts, threads or sources.">
             <div className="space-y-3">
               {CONNECTOR_FIELDS.map(([key, label, placeholder]) => (
                 <Field key={key} label={label}>
@@ -634,16 +927,18 @@ export default function Editor() {
               </Field>
 
               {(form.seo_title || form.title) && (
-                <div className="rounded-sm border border-ink/10 bg-paper p-3">
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-ink/40">Search preview</p>
+                <div className="rounded-sm border border-navy/10 bg-paper p-3">
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-navy/45">Search preview</p>
                   <p className="mt-1 truncate text-xs text-emerald-700">
                     anshuman-aryan.vercel.app › article › {form.slug || slugify(form.title) || 'slug'}
                   </p>
                   <p className="mt-0.5 line-clamp-1 text-sm text-[#1a0dab]">
                     {form.seo_title || form.title || 'Article title'}
                   </p>
-                  <p className="mt-1 line-clamp-2 text-xs text-ink/55">
-                    {form.seo_description || form.summary || 'Add a meta description to control how this appears in search.'}
+                  <p className="mt-1 line-clamp-2 text-xs text-charcoal/60">
+                    {form.seo_description ||
+                      form.summary ||
+                      'Add a meta description to control how this appears in search.'}
                   </p>
                 </div>
               )}
