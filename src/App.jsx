@@ -1,31 +1,35 @@
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { AnimatePresence } from 'motion/react'
 import Header from './components/Header'
 import Footer from './components/Footer'
+import ScrollToTop from './components/ScrollToTop'
 import PageTransition from './components/PageTransition'
 import ProtectedRoute from './components/ProtectedRoute'
+import { PageLoader } from './components/Loading'
 import Home from './pages/Home'
 import Category from './pages/Category'
 import Article from './pages/Article'
 import Portfolio from './pages/Portfolio'
-import Login from './pages/admin/Login'
-import Dashboard from './pages/admin/Dashboard'
-import Editor from './pages/admin/Editor'
+import About from './pages/About'
+import NotFound from './pages/NotFound'
 
-function Placeholder({ title }) {
-  return (
-    <section className="mx-auto max-w-6xl px-6 py-24">
-      <h1 className="font-display text-6xl text-accent">{title}</h1>
-    </section>
-  )
-}
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'))
+const Login = lazy(() => import('./pages/admin/Login'))
+const ForgotPassword = lazy(() => import('./pages/admin/ForgotPassword'))
+const ResetPassword = lazy(() => import('./pages/admin/ResetPassword'))
+const Dashboard = lazy(() => import('./pages/admin/Dashboard'))
+const Articles = lazy(() => import('./pages/admin/Articles'))
+const Editor = lazy(() => import('./pages/admin/Editor'))
+const Categories = lazy(() => import('./pages/admin/Categories'))
+const SiteContent = lazy(() => import('./pages/admin/SiteContent'))
+const PortfolioManager = lazy(() => import('./pages/admin/PortfolioManager'))
+const MediaLibrary = lazy(() => import('./pages/admin/MediaLibrary'))
+const Settings = lazy(() => import('./pages/admin/Settings'))
 
-function Admin({ children }) {
-  return (
-    <ProtectedRoute>
-      <PageTransition>{children}</PageTransition>
-    </ProtectedRoute>
-  )
+function EditorRoute() {
+  const { id } = useParams()
+  return <Editor key={id || 'new'} />
 }
 
 function AnimatedRoutes() {
@@ -35,45 +39,74 @@ function AnimatedRoutes() {
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<PageTransition><Home /></PageTransition>} />
-        <Route
-          path="/sports"
-          element={
-            <PageTransition>
-              <Category category="sports" title="Sports" kicker="Stories from the stadium" />
-            </PageTransition>
-          }
-        />
+        <Route path="/category/:slug" element={<PageTransition><Category /></PageTransition>} />
+        <Route path="/sports" element={<PageTransition><Category slug="sports" /></PageTransition>} />
         <Route
           path="/entertainment"
-          element={
-            <PageTransition>
-              <Category category="entertainment" title="Entertainment" kicker="Stories from the screen" />
-            </PageTransition>
-          }
+          element={<PageTransition><Category slug="entertainment" /></PageTransition>}
         />
         <Route path="/article/:slug" element={<PageTransition><Article /></PageTransition>} />
         <Route path="/portfolio" element={<PageTransition><Portfolio /></PageTransition>} />
-        <Route path="/about" element={<PageTransition><Placeholder title="About" /></PageTransition>} />
+        <Route path="/about" element={<PageTransition><About /></PageTransition>} />
 
-        <Route path="/admin/login" element={<PageTransition><Login /></PageTransition>} />
-        <Route path="/admin" element={<Admin><Dashboard /></Admin>} />
-        <Route path="/admin/new" element={<Admin><Editor /></Admin>} />
-        <Route path="/admin/edit/:id" element={<Admin><Editor /></Admin>} />
+        <Route path="/admin/login" element={<Login />} />
+        <Route path="/admin/forgot-password" element={<ForgotPassword />} />
+        <Route path="/admin/reset-password" element={<ResetPassword />} />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute>
+              <AdminLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Dashboard />} />
+          <Route path="articles" element={<Articles />} />
+          <Route path="new" element={<EditorRoute />} />
+          <Route path="edit/:id" element={<EditorRoute />} />
+          <Route path="categories" element={<Categories />} />
+          <Route path="site" element={<SiteContent />} />
+          <Route path="portfolio" element={<PortfolioManager />} />
+          <Route path="media" element={<MediaLibrary />} />
+          <Route path="settings" element={<Settings />} />
+        </Route>
+
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </AnimatePresence>
+  )
+}
+
+function Shell() {
+  const location = useLocation()
+  const isAdminArea = location.pathname.startsWith('/admin')
+
+  if (isAdminArea) {
+    return (
+      <div className="min-h-screen bg-[#f6f7fb]">
+        <Suspense fallback={<PageLoader />}>
+          <AnimatedRoutes />
+        </Suspense>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <ScrollToTop />
+      <Header />
+      <main className="flex-1 overflow-x-hidden">
+        <AnimatedRoutes />
+      </main>
+      <Footer />
+    </div>
   )
 }
 
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="flex min-h-screen flex-col">
-        <Header />
-        <main className="flex-1 overflow-x-hidden">
-          <AnimatedRoutes />
-        </main>
-        <Footer />
-      </div>
+      <Shell />
     </BrowserRouter>
   )
 }

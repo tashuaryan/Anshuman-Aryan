@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-export function useArticles(category) {
+export const LIST_COLUMNS =
+  'id, title, slug, category, subcategory, summary, image_url, featured, published, published_at, created_at, reading_minutes, tags, author_id'
+
+export function useArticles({ category, subcategory, limit, featured, excludeIds, includeUnpublished = false } = {}) {
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const excludeKey = (excludeIds || []).join(',')
 
   useEffect(() => {
     let cancelled = false
@@ -12,17 +18,30 @@ export function useArticles(category) {
     async function load() {
       let query = supabase
         .from('articles')
-        .select('*')
-        .eq('published', true)
-        .order('published_at', { ascending: false })
+        .select(LIST_COLUMNS)
+        .order('published_at', { ascending: false, nullsFirst: false })
 
+      if (!includeUnpublished) {
+        query = query.eq('published', true)
+        query = query.or(`published_at.is.null,published_at.lte.${new Date().toISOString()}`)
+      }
       if (category) query = query.eq('category', category)
+      if (subcategory) query = query.eq('subcategory', subcategory)
+      if (featured) query = query.eq('featured', true)
+      if (excludeKey) {
+        const ids = excludeKey.split(',')
+        query = query.not('id', 'in', `(${ids.join(',')})`)
+      }
+      if (limit) query = query.limit(limit)
 
-      const { data, error } = await query
+      const { data, error: err } = await query
       if (cancelled) return
-
-      if (error) setError(error.message)
-      else setArticles(data)
+      if (err) {
+        setError(err.message)
+        setArticles([])
+      } else {
+        setArticles(data || [])
+      }
       setLoading(false)
     }
 
@@ -30,7 +49,7 @@ export function useArticles(category) {
     return () => {
       cancelled = true
     }
-  }, [category])
+  }, [category, subcategory, limit, featured, excludeKey, includeUnpublished, reloadKey])
 
-  return { articles, loading, error }
+  return { articles, loading, error, reload: () => setReloadKey((k) => k + 1) }
 }

@@ -1,124 +1,213 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { useAuth } from '../../hooks/useAuth'
+import { useAuth } from '../../context/AuthContext'
+import { useSEO } from '../../hooks/useSEO'
+import { articleStatus, formatDate } from '../../lib/utils'
+import { PageHeader, Card, Badge, Button, EmptyState } from '../../components/admin/AdminUI'
+import { PageLoader } from '../../components/Loading'
+
+const quickActions = [
+  { to: '/admin/new', title: 'Write an article', copy: 'Open the writing studio and publish a new story.' },
+  { to: '/admin/site', title: 'Edit site content', copy: 'Hero, about page, footer, contact and SEO defaults.' },
+  { to: '/admin/portfolio', title: 'Manage portfolio', copy: 'Experience, skills, education, travel and song of the day.' },
+  { to: '/admin/categories', title: 'Categories', copy: 'Add sections and sub-topics shown across the site.' },
+  { to: '/admin/media', title: 'Media library', copy: 'Upload, reuse and organise images.' },
+  { to: '/admin/settings', title: 'Account & security', copy: 'Profile, password, email and phone sign-in.' },
+]
+
+function statusTone(status) {
+  if (status === 'published') return 'success'
+  if (status === 'scheduled') return 'warning'
+  return 'neutral'
+}
 
 export default function Dashboard() {
-  const navigate = useNavigate()
-  const { session } = useAuth()
+  const { profile, user } = useAuth()
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    async function load() {
-      const { data, error } = await supabase
-        .from('articles')
-        .select('id, title, category, subcategory, image_url, published')
-        .order('created_at', { ascending: false })
+  useSEO({ title: 'Dashboard — Content Studio' })
 
-      if (error) setError(error.message)
-      else setArticles(data)
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      const { data, error: err } = await supabase
+        .from('articles')
+        .select('id, title, slug, category, subcategory, published, published_at, updated_at, created_at, view_count, image_url')
+        .order('updated_at', { ascending: false, nullsFirst: false })
+      if (cancelled) return
+      if (err) setError(err.message)
+      else setArticles(data || [])
       setLoading(false)
     }
     load()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
-  async function signOut() {
-    await supabase.auth.signOut()
-    navigate('/admin/login')
-  }
+  const stats = useMemo(() => {
+    const counts = { total: articles.length, published: 0, draft: 0, scheduled: 0, views: 0 }
+    for (const a of articles) {
+      const status = articleStatus(a)
+      if (status === 'published') counts.published += 1
+      else if (status === 'scheduled') counts.scheduled += 1
+      else counts.draft += 1
+      counts.views += a.view_count || 0
+    }
+    return counts
+  }, [articles])
 
-  async function togglePublished(article) {
-    const { error } = await supabase
-      .from('articles')
-      .update({ published: !article.published })
-      .eq('id', article.id)
-
-    if (error) return setError(error.message)
-    setArticles(
-      articles.map((a) =>
-        a.id === article.id ? { ...a, published: !a.published } : a
-      )
-    )
-  }
-
-  async function remove(article) {
-    if (!window.confirm('Delete "' + article.title + '" for good?')) return
-
-    const { error } = await supabase.from('articles').delete().eq('id', article.id)
-
-    if (error) return setError(error.message)
-    setArticles(articles.filter((a) => a.id !== article.id))
-  }
+  const recent = articles.slice(0, 5)
+  const firstName = (profile?.full_name || '').split(' ')[0]
 
   return (
-    <section className="mx-auto max-w-6xl px-6 py-16">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-5xl">Dashboard</h1>
-        <div className="flex items-center gap-6">
-          <Link
-            to="/admin/new"
-            className="bg-ink px-5 py-3 text-xs uppercase tracking-[0.2em] text-paper transition-colors hover:bg-accent"
-          >
-            + New article
-          </Link>
-          <button
-            onClick={signOut}
-            className="text-xs uppercase tracking-[0.2em] text-ink/70 hover:text-accent"
-          >
-            Sign out
-          </button>
-        </div>
-      </div>
-      <p className="mt-3 text-sm text-ink/60">Signed in as {session?.user?.email}</p>
+    <>
+      <PageHeader
+        kicker="Content Studio"
+        title={firstName ? `Welcome back, ${firstName}` : 'Dashboard'}
+        description="Everything on the website — articles, pages, portfolio and images — is managed from here."
+        actions={
+          <>
+            <Link to="/admin/articles">
+              <Button variant="outline">All articles</Button>
+            </Link>
+            <Link to="/admin/new">
+              <Button>＋ New article</Button>
+            </Link>
+          </>
+        }
+      />
 
-      {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
-      {loading && <p className="mt-10 text-ink/60">Loading...</p>}
-      {!loading && articles.length === 0 && (
-        <p className="mt-10 text-ink/60">No articles yet.</p>
+      {error && (
+        <p className="mb-6 rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
       )}
 
-      <ul className="mt-10 divide-y divide-ink/10 border-y border-ink/10">
-        {articles.map((a) => (
-          <li key={a.id} className="flex flex-wrap items-center gap-4 py-4">
-            <div className="h-16 w-24 shrink-0 overflow-hidden bg-sand">
-              {a.image_url && (
-                <img src={a.image_url} alt="" className="h-full w-full object-cover" />
-              )}
-            </div>
+      {loading ? (
+        <PageLoader label="Loading dashboard…" />
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            {[
+              { label: 'Total articles', value: stats.total },
+              { label: 'Published', value: stats.published },
+              { label: 'Drafts', value: stats.draft },
+              { label: 'Scheduled', value: stats.scheduled },
+              { label: 'Total views', value: stats.views.toLocaleString('en-IN') },
+            ].map((s) => (
+              <div key={s.label} className="rounded-md border border-ink/10 bg-white px-5 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/45">{s.label}</p>
+                <p className="mt-2 font-display text-4xl leading-none">{s.value}</p>
+              </div>
+            ))}
+          </div>
 
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-xl leading-tight">{a.title}</p>
-              <p className="mt-1 text-xs uppercase tracking-widest text-ink/60">
-                {a.category}
-                {a.subcategory ? ' · ' + a.subcategory : ''}
-              </p>
-            </div>
-
-            <span
-              className={
-                'px-2 py-1 text-[10px] uppercase tracking-widest ' +
-                (a.published ? 'bg-accent text-paper' : 'bg-sand text-ink/60')
-              }
-            >
-              {a.published ? 'Live' : 'Draft'}
-            </span>
-
-            <div className="flex items-center gap-4 text-xs uppercase tracking-widest">
-              <Link to={'/admin/edit/' + a.id} className="hover:text-accent">
-                Edit
+          <div className="mt-8 grid gap-6 lg:grid-cols-3">
+            <Card
+              title="Recent articles"
+              className="lg:col-span-2"
+              actions={
+                <Link to="/admin/articles" className="text-xs font-semibold uppercase tracking-[0.16em] text-accent hover:underline">
+                  View all →
                 </Link>
-              <button onClick={() => togglePublished(a)} className="hover:text-accent">
-                {a.published ? 'Unpublish' : 'Publish'}
-              </button>
-              <button onClick={() => remove(a)} className="text-red-600 hover:underline">
-                Delete
-              </button>
+              }
+              padded={false}
+            >
+              {recent.length === 0 ? (
+                <div className="p-5">
+                  <EmptyState
+                    title="No articles yet"
+                    description="Start with your first story — the writing studio handles formatting, images, SEO and scheduling."
+                    action={
+                      <Link to="/admin/new">
+                        <Button>Write first article</Button>
+                      </Link>
+                    }
+                  />
+                </div>
+              ) : (
+                <ul className="divide-y divide-ink/10">
+                  {recent.map((a) => {
+                    const status = articleStatus(a)
+                    return (
+                      <li key={a.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                        <div className="h-14 w-20 shrink-0 overflow-hidden rounded-sm bg-sand">
+                          {a.image_url ? (
+                            <img src={a.image_url} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center font-display text-xl text-ink/20">
+                              Aa
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            to={`/admin/edit/${a.id}`}
+                            className="block truncate font-display text-xl leading-tight hover:text-accent"
+                          >
+                            {a.title}
+                          </Link>
+                          <p className="mt-0.5 text-[11px] uppercase tracking-widest text-ink/45">
+                            {a.category}
+                            {a.subcategory ? ` · ${a.subcategory}` : ''}
+                            {a.updated_at ? ` · ${formatDate(a.updated_at)}` : ''}
+                          </p>
+                        </div>
+                        <Badge tone={statusTone(status)}>{status}</Badge>
+                        <Link
+                          to={`/admin/edit/${a.id}`}
+                          className="text-xs font-semibold uppercase tracking-[0.16em] text-accent hover:underline"
+                        >
+                          Edit
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </Card>
+
+            <div className="space-y-6">
+              <Card title="Signed in" description="Your admin account">
+                <p className="text-sm font-medium">{profile?.full_name || 'Administrator'}</p>
+                <p className="mt-0.5 text-sm text-ink/55">{profile?.email || user?.email || 'No email'}</p>
+                {profile?.phone && <p className="mt-0.5 text-sm text-ink/55">{profile.phone}</p>}
+                <div className="mt-3 flex items-center gap-2">
+                  <Badge tone="accent">{profile?.role || 'admin'}</Badge>
+                  <Link to="/admin/settings" className="text-xs text-accent hover:underline">
+                    Account settings →
+                  </Link>
+                </div>
+              </Card>
+
+              <Card title="At a glance" description="What visitors see">
+                <ul className="space-y-2 text-sm text-ink/65">
+                  <li>• Published articles go live immediately.</li>
+                  <li>• Future-dated articles stay scheduled.</li>
+                  <li>• Featured articles appear in the hero slider.</li>
+                  <li>• Portfolio & site text update instantly.</li>
+                </ul>
+              </Card>
             </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+          </div>
+
+          <h2 className="mt-10 mb-4 font-display text-3xl">Quick actions</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {quickActions.map((q) => (
+              <Link
+                key={q.to}
+                to={q.to}
+                className="group rounded-md border border-ink/10 bg-white p-5 transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[0_16px_40px_-28px_rgba(10,31,68,0.45)]"
+              >
+                <p className="font-display text-2xl leading-tight group-hover:text-accent">{q.title}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink/55">{q.copy}</p>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+    </>
   )
 }
