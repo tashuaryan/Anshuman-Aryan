@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { useToast } from '../../context/ToastContext'
 import { useSEO } from '../../hooks/useSEO'
 import { mergeSettings, defaultSettings } from '../../lib/defaults'
+import { getEditorial } from '../../lib/editorial'
 import RichTextEditor from '../../components/RichTextEditor'
 import ImageField from '../../components/admin/ImageField'
 import { PageHeader, Card, Button, Field, inputClass } from '../../components/admin/AdminUI'
@@ -11,6 +12,7 @@ import { PageLoader } from '../../components/Loading'
 export default function SiteContent() {
   const toast = useToast()
   const [settings, setSettings] = useState(defaultSettings)
+  const [editorial, setEditorial] = useState(() => getEditorial(defaultSettings))
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -27,7 +29,11 @@ export default function SiteContent() {
         .maybeSingle()
       if (cancelled) return
       if (err) setError(err.message)
-      else setSettings(mergeSettings(data?.data))
+      else {
+        const merged = mergeSettings(data?.data)
+        setSettings(merged)
+        setEditorial(getEditorial(merged))
+      }
       setLoading(false)
     }
     load()
@@ -44,12 +50,29 @@ export default function SiteContent() {
     setSettings((prev) => ({ ...prev, [section]: { ...prev[section], [key]: value } }))
   }
 
+  function setEditorialSection(section, key, value) {
+    setEditorial((prev) => ({ ...prev, [section]: { ...prev[section], [key]: value } }))
+  }
+
+  function setTestimonial(index, key, value) {
+    setEditorial((prev) => ({
+      ...prev,
+      testimonials: {
+        ...prev.testimonials,
+        items: prev.testimonials.items.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
+      },
+    }))
+  }
+
   async function save() {
     setSaving(true)
     setError('')
     const { error: err } = await supabase
       .from('site_settings')
-      .upsert({ id: 1, data: settings, updated_at: new Date().toISOString() }, { onConflict: 'id' })
+      .upsert(
+        { id: 1, data: { ...settings, editorial }, updated_at: new Date().toISOString() },
+        { onConflict: 'id' }
+      )
     setSaving(false)
     if (err) {
       setError(err.message)
@@ -142,6 +165,124 @@ export default function SiteContent() {
                 value={settings.hero.image_url || ''}
                 onChange={(url) => setSection('hero', 'image_url', url)}
               />
+            </div>
+          </div>
+        </Card>
+
+        <Card
+          title="Editorial panels"
+          description="Headlines, quote, section titles and testimonials used on the homepage layout."
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Header button label">
+              <input
+                value={editorial.header.cta_label || ''}
+                onChange={(e) => setEditorialSection('header', 'cta_label', e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Header button link">
+              <input
+                value={editorial.header.cta_link || ''}
+                onChange={(e) => setEditorialSection('header', 'cta_link', e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Hero eyebrow">
+              <input
+                value={editorial.hero.eyebrow || ''}
+                onChange={(e) => setEditorialSection('hero', 'eyebrow', e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Hero headline">
+              <input
+                value={editorial.hero.headline || ''}
+                onChange={(e) => setEditorialSection('hero', 'headline', e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Hero intro" className="md:col-span-2">
+              <textarea
+                value={editorial.hero.intro || ''}
+                onChange={(e) => setEditorialSection('hero', 'intro', e.target.value)}
+                rows={2}
+                className={inputClass + ' resize-y'}
+              />
+            </Field>
+            <Field label="Hero quote">
+              <textarea
+                value={editorial.hero.quote || ''}
+                onChange={(e) => setEditorialSection('hero', 'quote', e.target.value)}
+                rows={2}
+                className={inputClass + ' resize-y'}
+              />
+            </Field>
+            <Field label="Signature (cursive)">
+              <input
+                value={editorial.hero.signature || ''}
+                onChange={(e) => setEditorialSection('hero', 'signature', e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            {[
+              ['about', 'About heading'],
+              ['pillars', 'Pillars heading'],
+              ['services', 'Services heading'],
+              ['work', 'Selected work heading'],
+              ['process', 'Process heading'],
+              ['testimonials', 'Testimonials heading'],
+              ['newsletter', 'Newsletter heading'],
+              ['contact', 'Contact heading'],
+            ].map(([section, label]) => (
+              <Field key={section} label={label}>
+                <input
+                  value={editorial[section]?.heading || ''}
+                  onChange={(e) => setEditorialSection(section, 'heading', e.target.value)}
+                  className={inputClass}
+                />
+              </Field>
+            ))}
+            <Field label="Newsletter note" className="md:col-span-2">
+              <input
+                value={editorial.newsletter.text || ''}
+                onChange={(e) => setEditorialSection('newsletter', 'text', e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+
+          <div className="mt-6 border-t border-navy/10 pt-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/55">
+              Testimonials
+            </p>
+            <div className="mt-4 grid gap-5 md:grid-cols-3">
+              {editorial.testimonials.items.map((item, i) => (
+                <div key={i} className="space-y-3 border border-navy/10 p-4">
+                  <Field label={`Quote ${i + 1}`}>
+                    <textarea
+                      value={item.quote || ''}
+                      onChange={(e) => setTestimonial(i, 'quote', e.target.value)}
+                      rows={3}
+                      className={inputClass + ' resize-y'}
+                    />
+                  </Field>
+                  <Field label="Name">
+                    <input
+                      value={item.name || ''}
+                      onChange={(e) => setTestimonial(i, 'name', e.target.value)}
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label="Role">
+                    <input
+                      value={item.role || ''}
+                      onChange={(e) => setTestimonial(i, 'role', e.target.value)}
+                      className={inputClass}
+                    />
+                  </Field>
+                </div>
+              ))}
             </div>
           </div>
         </Card>

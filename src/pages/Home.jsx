@@ -1,19 +1,26 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { motion } from 'motion/react'
+import DOMPurify from 'dompurify'
 import { useArticles } from '../hooks/useArticles'
 import { useSettings } from '../hooks/useSettings'
-import { useCategories } from '../hooks/useCategories'
 import { useSEO } from '../hooks/useSEO'
+import { supabase } from '../lib/supabase'
+import { getEditorial } from '../lib/editorial'
 import Reveal from '../components/Reveal'
-import SectionTitle from '../components/SectionTitle'
-import ArticleCard from '../components/ArticleCard'
-import Slider from '../components/Slider'
-import { PageLoader } from '../components/Loading'
+import Icon from '../components/Icons'
+import Newspaper from '../components/editorial/Newspaper'
+import { ArrowButton, Eyebrow, Monogram, SectionHead, TextLink } from '../components/editorial/EditorialUI'
+
+const DESK_IMAGE = '/images/writing-desk.jpg'
+const ALT_DESK_IMAGE = '/images/desk-alt.jpg'
+const PORTRAIT_IMAGE = '/images/portrait.jpg'
 
 export default function Home() {
   const { settings } = useSettings()
-  const { categories } = useCategories()
   const { articles, loading, error } = useArticles({ limit: 30 })
+  const ed = getEditorial(settings)
+  const [email, setEmail] = useState('')
+  const [subscribeState, setSubscribeState] = useState({ status: '', message: '' })
 
   useSEO({
     title: settings.seo?.title || `${settings.site_name} — Writer`,
@@ -22,171 +29,459 @@ export default function Home() {
   })
 
   const hero = settings.hero || {}
-  const featured = articles.filter((a) => a.featured)
-  const slideSource = (featured.length > 0 ? featured : articles).slice(0, 5)
-  const slideIds = slideSource.map((a) => a.id)
-  const latest = articles.filter((a) => !slideIds.includes(a.id)).slice(0, 6)
+  const about = settings.about || {}
+  const contact = settings.contact || {}
+  const aboutHtml = DOMPurify.sanitize(about.content || '')
 
-  const sections = categories
-    .map((cat) => ({
-      category: cat,
-      items: articles.filter((a) => a.category === cat.slug).slice(0, 3),
-    }))
-    .filter((s) => s.items.length > 0)
+  async function subscribe(e) {
+    e.preventDefault()
+    const value = email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setSubscribeState({ status: 'error', message: 'Please enter a valid email address.' })
+      return
+    }
+    const { error: err } = await supabaseSubscribe(value)
+    if (err && err.code !== '23505') {
+      setSubscribeState({
+        status: 'error',
+        message: 'Could not save your address just now. Please try again shortly.',
+      })
+      return
+    }
+    setEmail('')
+    setSubscribeState({
+      status: 'success',
+      message: err?.code === '23505'
+        ? 'You are already on the list — thank you.'
+        : 'Thank you — you are on the list.',
+    })
+  }
 
   return (
     <>
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-ink text-paper">
-        {hero.image_url && (
+      {/* 2. HERO */}
+      <section className="relative overflow-hidden bg-paper">
+        <div className="absolute inset-0">
           <img
-            src={hero.image_url}
+            src={hero.image_url || DESK_IMAGE}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-30"
+            className="h-full w-full object-cover object-center md:object-right"
           />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-br from-ink via-ink/95 to-accent/40" />
-        <div className="relative mx-auto flex min-h-[72vh] max-w-6xl flex-col justify-center px-6 py-24">
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="text-xs uppercase tracking-[0.3em] text-paper/60"
-          >
-            {hero.kicker}
-          </motion.p>
-          <motion.h1
-            initial={{ opacity: 0, y: 26 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.1 }}
-            className="mt-5 max-w-4xl font-display text-5xl font-medium leading-[0.95] tracking-tight sm:text-6xl md:text-8xl"
-          >
-            {hero.title || settings.site_name}
-          </motion.h1>
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: 64 }}
-            transition={{ duration: 0.7, delay: 0.35 }}
-            className="mt-8 h-px bg-accent"
-          />
-          <motion.p
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.4 }}
-            className="mt-7 max-w-xl font-display text-2xl italic leading-relaxed text-paper/75 md:text-3xl"
-          >
-            {hero.subtitle || settings.tagline}
-          </motion.p>
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.55 }}
-            className="mt-10 flex flex-wrap items-center gap-4"
-          >
-            <Link
-              to={hero.cta_link || '/sports'}
-              className="bg-paper px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-accent hover:text-paper"
-            >
-              {hero.cta_label || 'Read the latest'}
-            </Link>
-            <Link
-              to="/portfolio"
-              className="border border-paper/35 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-paper transition-colors hover:border-accent hover:text-accent"
-            >
-              View portfolio
-            </Link>
-          </motion.div>
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-r from-paper via-paper/95 to-paper/25 md:via-paper/90 md:to-paper/10" />
+        <div className="absolute inset-0 bg-gradient-to-t from-paper/70 via-transparent to-paper/30" />
+
+        <div className="relative mx-auto grid min-h-[86vh] max-w-7xl items-center gap-12 px-6 py-24 md:py-28 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="max-w-2xl">
+            <Reveal>
+              <Eyebrow>{ed.hero.eyebrow}</Eyebrow>
+            </Reveal>
+            <Reveal delay={0.08}>
+              <h1 className="mt-6 font-display text-5xl font-medium leading-[1.02] tracking-tight text-navy sm:text-6xl lg:text-[5.2rem]">
+                {ed.hero.headline}
+                <svg
+                  viewBox="0 0 340 18"
+                  fill="none"
+                  className="mt-2 h-4 w-56 text-royal sm:h-5 sm:w-72"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 12C68 4 168 3 336 10"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M28 16C110 10 216 8 310 14"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    opacity="0.55"
+                  />
+                </svg>
+              </h1>
+            </Reveal>
+            <Reveal delay={0.14}>
+              <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-blue">
+                {hero.kicker || ed.hero.role}
+              </p>
+            </Reveal>
+            <Reveal delay={0.2}>
+              <p className="mt-5 max-w-lg text-base leading-[1.8] text-charcoal/80 sm:text-[17px]">
+                {ed.hero.intro}
+              </p>
+            </Reveal>
+            <Reveal delay={0.26}>
+              <div className="mt-9 flex flex-wrap items-center gap-6">
+                <ArrowButton to={hero.cta_link || ed.hero.cta_link}>
+                  {hero.cta_label || ed.hero.cta_label}
+                </ArrowButton>
+                <TextLink to="/about">More about me</TextLink>
+              </div>
+            </Reveal>
+          </div>
+
+          <div className="flex justify-end lg:justify-end">
+            <Reveal delay={0.3}>
+              <figure className="max-w-sm border-l border-royal/50 pl-7 backdrop-blur-[2px]">
+                <span className="font-display text-5xl leading-none text-royal/70" aria-hidden="true">
+                  “
+                </span>
+                <blockquote className="mt-1 font-display text-2xl italic leading-[1.35] text-navy sm:text-[1.75rem]">
+                  {ed.hero.quote}
+                </blockquote>
+                <figcaption className="mt-5 font-script text-3xl text-royal">
+                  {ed.hero.signature}
+                </figcaption>
+              </figure>
+            </Reveal>
+          </div>
         </div>
       </section>
 
-      {/* FEATURED */}
-      {!loading && !error && slideSource.length > 0 && (
-        <section className="mx-auto max-w-6xl px-6 pt-20">
-          <SectionTitle kicker="Editor's picks" title="Featured Stories" />
-          <Slider slides={slideSource} />
-        </section>
-      )}
-
-      {/* LATEST */}
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <SectionTitle kicker="Fresh off the keyboard" title="Latest Posts" />
-
-        {loading && <PageLoader label="Loading stories…" />}
-        {error && (
-          <div className="rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            Could not load articles right now. {error}
-          </div>
-        )}
-        {!loading && !error && articles.length === 0 && (
-          <p className="text-center text-ink/60">No stories published yet. Check back soon.</p>
-        )}
-
-        {latest.length > 0 && (
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {latest.map((a, i) => (
-              <Reveal key={a.id} delay={(i % 3) * 0.08}>
-                <ArticleCard article={a} />
-              </Reveal>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* CATEGORY SECTIONS */}
-      {sections.map(({ category, items }, idx) => (
-        <section key={category.id} className={idx % 2 === 0 ? 'bg-sand py-20' : 'py-20'}>
-          <div className="mx-auto max-w-6xl px-6">
-            <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="font-display text-lg italic text-accent">{category.kicker}</p>
-                <h2 className="mt-1 font-display text-5xl uppercase tracking-wide">{category.name}</h2>
-              </div>
-              <Link
-                to={`/category/${category.slug}`}
-                className="text-xs uppercase tracking-[0.2em] text-ink/70 transition-colors hover:text-accent"
-              >
-                View all {category.name} →
-              </Link>
+      {/* 3. ABOUT */}
+      <section id="about" className="border-t border-navy/10 bg-paper py-24 md:py-28">
+        <div className="mx-auto grid max-w-7xl items-start gap-14 px-6 lg:grid-cols-[0.8fr_1.2fr]">
+          <Reveal>
+            <div className="relative mx-auto max-w-sm lg:mx-0">
+              <div className="absolute -bottom-4 -left-4 h-full w-full border border-royal/35" aria-hidden="true" />
+              <img
+                src={about.image_url || PORTRAIT_IMAGE}
+                alt={settings.site_name || 'Anshuman Aryan'}
+                loading="lazy"
+                className="relative aspect-[4/5] w-full object-cover"
+              />
+              <p className="relative mt-5 text-[10px] font-semibold uppercase tracking-[0.26em] text-slate-blue">
+                {settings.site_name || 'Anshuman Aryan'} · Writer
+              </p>
             </div>
-            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((a, i) => (
-                <Reveal key={a.id} delay={i * 0.08}>
-                  <ArticleCard article={a} />
+          </Reveal>
+
+          <div>
+            <Reveal>
+              <SectionHead eyebrow={ed.about.eyebrow} title={ed.about.heading} />
+            </Reveal>
+            <Reveal delay={0.08}>
+              {aboutHtml ? (
+                <div
+                  className="article-content mt-7 max-w-2xl text-[15.5px] leading-[1.85] text-charcoal/80"
+                  dangerouslySetInnerHTML={{ __html: aboutHtml }}
+                />
+              ) : (
+                <p className="mt-7 max-w-2xl text-[15.5px] leading-[1.85] text-charcoal/80">
+                  {settings.tagline}
+                </p>
+              )}
+              <div className="mt-7">
+                <TextLink to="/about">Read the full story</TextLink>
+              </div>
+            </Reveal>
+
+            <div className="mt-12 grid gap-x-8 gap-y-8 border-t border-navy/15 pt-10 sm:grid-cols-2">
+              {ed.about.strengths.map((item, i) => (
+                <Reveal key={item.title} delay={i * 0.06}>
+                  <div className="flex items-start gap-4">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-royal/35 text-royal">
+                      <Icon name={item.icon} size={20} />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-xl font-semibold text-navy">{item.title}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-charcoal/70">{item.text}</p>
+                    </div>
+                  </div>
                 </Reveal>
               ))}
             </div>
           </div>
-        </section>
-      ))}
+        </div>
+      </section>
 
-      {/* ABOUT CTA */}
-      <section className="bg-ink py-20 text-paper">
-        <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-8 px-6 md:flex-row md:items-center">
-          <div>
-            <p className="font-display text-lg italic text-accent">{settings.about?.kicker}</p>
-            <h2 className="mt-2 font-display text-4xl leading-tight md:text-5xl">
-              {settings.about?.title}
-            </h2>
-            <p className="mt-3 max-w-xl text-paper/65">
-              Sports media, SEO and stories that connect with readers.
+      {/* 4. PILLARS */}
+      <section className="border-y border-navy/10 bg-mist/60 py-20 md:py-24">
+        <div className="mx-auto max-w-7xl px-6">
+          <Reveal>
+            <SectionHead eyebrow={ed.pillars.eyebrow} title={ed.pillars.heading} align="center" />
+          </Reveal>
+          <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
+            {ed.pillars.items.map((item, i) => (
+              <Reveal key={item.title} delay={i * 0.07}>
+                <div className="h-full px-4 text-center lg:border-l lg:border-navy/15 first:lg:border-l-0">
+                  <p className="font-display text-4xl text-royal/70">{item.number}</p>
+                  <h3 className="mt-4 font-display text-2xl font-semibold tracking-wide text-navy">
+                    {item.title}
+                  </h3>
+                  <div className="mx-auto mt-3 h-px w-8 bg-royal/50" aria-hidden="true" />
+                  <p className="mx-auto mt-4 max-w-[15rem] text-sm leading-relaxed text-charcoal/70">
+                    {item.text}
+                  </p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. SERVICES */}
+      <section className="bg-paper py-24 md:py-28">
+        <div className="mx-auto grid max-w-7xl gap-14 px-6 lg:grid-cols-[0.75fr_1.25fr]">
+          <Reveal>
+            <SectionHead eyebrow={ed.services.eyebrow} title={ed.services.heading} className="lg:sticky lg:top-28" />
+            <p className="mt-6 max-w-sm text-sm leading-relaxed text-charcoal/65">
+              From a single headline to an entire editorial calendar, each piece is shaped with the
+              same care for accuracy, voice and the reader on the other side.
             </p>
+          </Reveal>
+          <div className="grid gap-7 sm:grid-cols-2">
+            {ed.services.items.map((item, i) => (
+              <Reveal key={item.title} delay={i * 0.07}>
+                <div className="group relative h-full border border-navy/15 bg-paper px-7 pb-8 pt-12 transition-colors duration-300 hover:border-royal/50 hover:bg-mist/30">
+                  <span className="absolute -top-6 left-7 flex h-12 w-12 items-center justify-center rounded-full border border-royal/40 bg-paper text-royal transition-colors duration-300 group-hover:border-royal group-hover:bg-royal group-hover:text-paper">
+                    <Icon name={item.icon} size={22} />
+                  </span>
+                  <h3 className="font-display text-2xl font-semibold text-navy">{item.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-charcoal/70">{item.text}</p>
+                </div>
+              </Reveal>
+            ))}
           </div>
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <Link
-              to="/about"
-              className="bg-paper px-6 py-3 text-xs uppercase tracking-[0.2em] text-ink transition-colors hover:bg-accent hover:text-paper"
-            >
-              About me
-            </Link>
-            <Link
-              to="/portfolio"
-              className="border border-paper/30 px-6 py-3 text-xs uppercase tracking-[0.2em] text-paper transition-colors hover:border-accent hover:text-accent"
-            >
-              Portfolio
-            </Link>
+        </div>
+      </section>
+
+      {/* 6. SELECTED WORK */}
+      <section className="bg-navy py-24 text-paper md:py-28">
+        <div className="mx-auto grid max-w-7xl gap-14 px-6 lg:grid-cols-[0.75fr_1.25fr]">
+          <Reveal>
+            <Eyebrow className="text-mist/75">{ed.work.eyebrow}</Eyebrow>
+            <h2 className="mt-4 font-display text-4xl font-medium leading-[1.08] tracking-tight text-paper sm:text-5xl lg:text-[3.4rem]">
+              {ed.work.heading}
+            </h2>
+            <div className="mt-6 h-px w-14 bg-mist/50" aria-hidden="true" />
+            <p className="mt-6 max-w-sm text-sm leading-relaxed text-paper/65">
+              A selection of the beats, formats and collaborations that have shaped the work.
+            </p>
+            <div className="mt-8">
+              <Link
+                to="/portfolio"
+                className="inline-flex items-center gap-3 border-b border-paper/35 pb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-paper transition-colors hover:border-paper"
+              >
+                View full portfolio <Icon name="arrowRight" size={15} />
+              </Link>
+            </div>
+          </Reveal>
+
+          <div className="grid gap-6 sm:grid-cols-3">
+            {ed.work.items.map((item, i) => (
+              <Reveal key={item.title} delay={i * 0.08}>
+                <Link to={item.link} className="group block h-full">
+                  <div className="overflow-hidden border border-paper/15 bg-white/5">
+                    <img
+                      src={item.image}
+                      alt=""
+                      loading="lazy"
+                      className="aspect-[4/3] w-full object-cover opacity-90 transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.24em] text-mist/70">
+                    {item.label}
+                  </p>
+                  <h3 className="mt-2 font-display text-2xl font-medium text-paper transition-colors group-hover:text-mist">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-paper/60">{item.text}</p>
+                  <span className="mt-4 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-paper/80 transition-transform duration-300 group-hover:translate-x-1">
+                    Explore <Icon name="arrowRight" size={14} />
+                  </span>
+                </Link>
+              </Reveal>
+            ))}
           </div>
+        </div>
+      </section>
+
+      {/* 7. PROCESS */}
+      <section className="border-b border-navy/10 bg-paper py-24 md:py-28">
+        <div className="mx-auto max-w-7xl px-6">
+          <Reveal>
+            <SectionHead eyebrow={ed.process.eyebrow} title={ed.process.heading} align="center" />
+          </Reveal>
+          <div className="mt-14 grid gap-4 md:grid-cols-5 md:gap-0">
+            {ed.process.steps.map((step, i) => (
+              <Reveal key={step.title} delay={i * 0.06}>
+                <div className="relative h-full border border-navy/15 px-5 py-7 md:border-r-0 md:px-4">
+                  <span className="font-display text-3xl text-royal/80">0{i + 1}</span>
+                  <h3 className="mt-3 font-display text-xl font-semibold text-navy">{step.title}</h3>
+                  <p className="mt-2 text-[13px] leading-relaxed text-charcoal/70">{step.text}</p>
+                  {i < ed.process.steps.length - 1 && (
+                    <span
+                      className="absolute -right-3 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-paper text-royal md:flex"
+                      aria-hidden="true"
+                    >
+                      <Icon name="arrowRight" size={14} />
+                    </span>
+                  )}
+                  {i < ed.process.steps.length - 1 && (
+                    <span className="mt-4 flex text-royal md:hidden" aria-hidden="true">
+                      <Icon name="arrowRight" size={16} className="rotate-90" />
+                    </span>
+                  )}
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 8. ARTICLES — BLACK & WHITE NEWSPAPER */}
+      <Newspaper
+        articles={articles}
+        siteName={settings.site_name}
+        loading={loading}
+        error={error}
+      />
+
+      {/* 9. TESTIMONIALS */}
+      <section className="bg-paper py-24 md:py-28">
+        <div className="mx-auto max-w-7xl px-6">
+          <Reveal>
+            <SectionHead eyebrow={ed.testimonials.eyebrow} title={ed.testimonials.heading} align="center" />
+          </Reveal>
+          <div className="mt-14 grid gap-10 md:grid-cols-3 md:gap-0">
+            {ed.testimonials.items.map((item, i) => (
+              <Reveal key={item.name} delay={i * 0.08}>
+                <figure className="h-full px-2 text-center md:px-7 md:border-l md:border-navy/15 first:md:border-l-0">
+                  <div className="font-display text-7xl leading-none text-royal" aria-hidden="true">
+                    “
+                  </div>
+                  <blockquote className="mt-2 font-display text-xl italic leading-[1.5] text-navy sm:text-[1.4rem]">
+                    {item.quote}
+                  </blockquote>
+                  <figcaption className="mt-6">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-navy">
+                      {item.name}
+                    </p>
+                    <p className="mt-1 text-xs text-charcoal/55">{item.role}</p>
+                  </figcaption>
+                </figure>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 10. NEWSLETTER */}
+      <section className="bg-slate-blue py-16 text-paper md:py-20">
+        <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 px-6 md:flex-row md:justify-between">
+          <Reveal className="flex items-center gap-6">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-paper/45 text-paper">
+              <Icon name="mail" size={26} />
+            </span>
+            <div>
+              <Eyebrow className="text-paper/75">{ed.newsletter.eyebrow}</Eyebrow>
+              <h2 className="mt-2 font-display text-3xl font-medium text-paper sm:text-4xl">
+                {ed.newsletter.heading}
+              </h2>
+              <p className="mt-2 max-w-md text-sm text-paper/80">{ed.newsletter.text}</p>
+            </div>
+          </Reveal>
+          <Reveal delay={0.1} className="w-full max-w-md">
+            <form onSubmit={subscribe} className="flex flex-col gap-3 sm:flex-row">
+              <label htmlFor="newsletter-email" className="sr-only">
+                Email address
+              </label>
+              <input
+                id="newsletter-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Your email address"
+                className="h-12 flex-1 border border-paper/45 bg-transparent px-4 text-sm text-paper placeholder:text-paper/60 focus:border-paper focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="h-12 shrink-0 border border-paper bg-paper px-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-navy transition-colors hover:bg-transparent hover:text-paper"
+              >
+                {ed.newsletter.button}
+              </button>
+            </form>
+            {subscribeState.message && (
+              <p
+                className={`mt-2 text-xs ${
+                  subscribeState.status === 'success' ? 'text-paper' : 'text-paper/90 underline'
+                }`}
+                role="status"
+              >
+                {subscribeState.message}
+              </p>
+            )}
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 11. CONTACT */}
+      <section id="contact" className="bg-paper py-24 md:py-28">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 lg:grid-cols-[1.05fr_1fr_auto]">
+          <Reveal>
+            <div className="overflow-hidden border border-navy/15">
+              <img
+                src={ALT_DESK_IMAGE}
+                alt="A quiet writing desk"
+                loading="lazy"
+                className="aspect-[4/3] w-full object-cover"
+              />
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.08}>
+            <Eyebrow>{ed.contact.eyebrow}</Eyebrow>
+            <h2 className="mt-4 font-display text-4xl font-medium leading-[1.08] text-navy sm:text-5xl">
+              {ed.contact.heading}
+            </h2>
+            <div className="mt-6 h-px w-14 bg-royal/60" aria-hidden="true" />
+            <p className="mt-6 max-w-md text-sm leading-relaxed text-charcoal/70">
+              {ed.contact.text}
+            </p>
+            {contact.email && (
+              <a
+                href={`mailto:${contact.email}`}
+                className="mt-5 inline-block border-b border-navy/30 pb-0.5 text-sm text-navy transition-colors hover:border-royal hover:text-royal"
+              >
+                {contact.email}
+              </a>
+            )}
+            {contact.location && (
+              <p className="mt-2 text-xs uppercase tracking-[0.18em] text-charcoal/55">
+                {contact.location}
+              </p>
+            )}
+            <div className="mt-8">
+              <ArrowButton href={contact.email ? `mailto:${contact.email}` : '/about'}>
+                {ed.contact.button}
+              </ArrowButton>
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.14}>
+            <div className="flex justify-center lg:justify-end">
+              <div className="relative flex h-40 w-40 items-center justify-center rounded-full border border-royal/45 p-2.5">
+                <Monogram
+                  name={settings.site_name || 'Anshuman Aryan'}
+                  className="h-full w-full border-royal/25"
+                />
+                <span className="absolute -bottom-2 rounded-full bg-paper px-3 text-[9px] font-semibold uppercase tracking-[0.24em] text-slate-blue">
+                  Est. 2026
+                </span>
+              </div>
+            </div>
+          </Reveal>
         </div>
       </section>
     </>
   )
+}
+
+async function supabaseSubscribe(email) {
+  const { error } = await supabase.from('newsletter_subscribers').insert({ email })
+  return { error }
 }

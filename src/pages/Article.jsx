@@ -11,6 +11,7 @@ import { formatDate } from '../lib/utils'
 import ArticleCard from '../components/ArticleCard'
 import Reveal from '../components/Reveal'
 import SectionTitle from '../components/SectionTitle'
+import { Eyebrow } from '../components/editorial/EditorialUI'
 import { PageLoader } from '../components/Loading'
 
 function ReadingProgress() {
@@ -29,7 +30,7 @@ function ReadingProgress() {
 
   return (
     <div className="fixed left-0 top-0 z-[60] h-1 w-full bg-transparent" aria-hidden="true">
-      <div className="h-full bg-accent transition-[width] duration-150" style={{ width: `${progress}%` }} />
+      <div className="h-full bg-royal transition-[width] duration-150" style={{ width: `${progress}%` }} />
     </div>
   )
 }
@@ -119,10 +120,10 @@ export default function Article() {
   if (!canView) {
     return (
       <section className="mx-auto max-w-3xl px-6 py-24 text-center">
-        <p className="font-display text-lg italic text-accent">404</p>
-        <h1 className="mt-2 font-display text-5xl">Article not found</h1>
-        <p className="mt-4 text-ink/60">This story may have been moved or is not published yet.</p>
-        <Link to="/" className="mt-6 inline-block text-accent hover:underline">
+        <Eyebrow>404</Eyebrow>
+        <h1 className="mt-4 font-display text-5xl text-navy">Article not found</h1>
+        <p className="mt-4 text-charcoal/60">This story may have been moved or is not published yet.</p>
+        <Link to="/" className="mt-6 inline-block border-b border-royal pb-0.5 text-royal">
           Back to home
         </Link>
       </section>
@@ -150,11 +151,11 @@ export default function Article() {
           ← {article.subcategory || article.category}
         </Link>
 
-        <h1 className="mt-6 font-display text-4xl leading-[1.05] sm:text-5xl md:text-6xl">
+        <h1 className="mt-6 font-display text-4xl font-medium leading-[1.05] sm:text-5xl md:text-6xl">
           {article.title}
         </h1>
 
-        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-ink/10 py-4 text-xs uppercase tracking-widest text-ink/55">
+        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-navy/15 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-charcoal/55">
           {date && <span>{date}</span>}
           {article.reading_minutes ? <span>· {article.reading_minutes} min read</span> : null}
           {article.view_count ? <span>· {article.view_count.toLocaleString('en-IN')} views</span> : null}

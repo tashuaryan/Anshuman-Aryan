@@ -60,15 +60,11 @@ export default function Slider({ slides }) {
           className="absolute inset-0"
         >
           <Link to={'/article/' + slide.slug} className="group block h-full w-full">
-            {slide.image_url ? (
-              <img
-                src={slide.image_url}
-                alt={slide.title}
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-              />
-            ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-ink via-ink to-accent/60" />
-            )}
+            <img
+              src={slide.image_url || '/images/work-manuscript.jpg'}
+              alt={slide.title}
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
             <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/10" />
 
             <div className="absolute bottom-0 left-0 max-w-3xl p-8 pb-14 text-paper md:p-14 md:pb-16">

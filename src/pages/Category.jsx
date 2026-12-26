@@ -8,6 +8,7 @@ import Slider from '../components/Slider'
 import ArticleCard from '../components/ArticleCard'
 import Reveal from '../components/Reveal'
 import SectionTitle from '../components/SectionTitle'
+import { Eyebrow } from '../components/editorial/EditorialUI'
 import { PageLoader } from '../components/Loading'
 
 export default function Category({ slug: slugProp }) {
@@ -47,42 +48,42 @@ export default function Category({ slug: slugProp }) {
   if (!category && !catLoading) {
     return (
       <section className="mx-auto max-w-3xl px-6 py-24 text-center">
-        <p className="font-display text-lg italic text-accent">404</p>
-        <h1 className="mt-2 font-display text-5xl">Category not found</h1>
-        <Link to="/" className="mt-6 inline-block text-sm text-accent hover:underline">
+        <Eyebrow>404</Eyebrow>
+        <h1 className="mt-4 font-display text-5xl text-navy">Category not found</h1>
+        <Link to="/" className="mt-6 inline-block border-b border-royal pb-0.5 text-sm text-royal">
           Back to home
         </Link>
       </section>
     )
   }
 
+  const filterClass = (active) =>
+    'border px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] transition-colors ' +
+    (active
+      ? 'border-navy bg-navy text-paper'
+      : 'border-navy/20 text-navy/70 hover:border-royal hover:text-royal')
+
   return (
     <>
-      <section className="border-b border-ink/10 bg-sand">
-        <div className="mx-auto max-w-6xl px-6 pb-12 pt-16 md:pt-20">
-          <p className="font-display text-xl italic text-accent">{category?.kicker}</p>
-          <h1 className="mt-1 font-display text-6xl uppercase tracking-wide md:text-8xl">
+      <section className="border-b border-navy/10 bg-mist/60">
+        <div className="mx-auto max-w-7xl px-6 pb-14 pt-16 md:pb-16 md:pt-20">
+          <Eyebrow>{category?.kicker || 'Editorial desk'}</Eyebrow>
+          <h1 className="mt-4 font-display text-5xl font-medium leading-[1.02] tracking-tight text-navy md:text-7xl">
             {category?.name}
           </h1>
+          <div className="mt-6 h-px w-14 bg-royal/60" aria-hidden="true" />
           {category?.description && (
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink/65">{category.description}</p>
+            <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-charcoal/75">
+              {category.description}
+            </p>
           )}
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 py-12">
+      <section className="mx-auto max-w-7xl px-6 py-12">
         {subcategories.length > 0 && (
           <div className="mb-10 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setSubFilter('')}
-              className={
-                'rounded-full border px-4 py-1.5 text-xs uppercase tracking-widest transition-colors ' +
-                (!subFilter
-                  ? 'border-accent bg-accent text-paper'
-                  : 'border-ink/20 text-ink/70 hover:border-accent hover:text-accent')
-              }
-            >
+            <button type="button" onClick={() => setSubFilter('')} className={filterClass(!subFilter)}>
               All
             </button>
             {subcategories.map((s) => (
@@ -90,12 +91,7 @@ export default function Category({ slug: slugProp }) {
                 key={s.id}
                 type="button"
                 onClick={() => setSubFilter(s.name)}
-                className={
-                  'rounded-full border px-4 py-1.5 text-xs uppercase tracking-widest transition-colors ' +
-                  (subFilter === s.name
-                    ? 'border-accent bg-accent text-paper'
-                    : 'border-ink/20 text-ink/70 hover:border-accent hover:text-accent')
-                }
+                className={filterClass(subFilter === s.name)}
               >
                 {s.name}
               </button>
@@ -105,12 +101,12 @@ export default function Category({ slug: slugProp }) {
 
         {loading && <PageLoader label="Loading stories…" />}
         {error && (
-          <div className="rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="border border-navy/20 bg-paper px-4 py-3 text-sm text-navy">
             Could not load articles. {error}
           </div>
         )}
         {!loading && !error && filtered.length === 0 && (
-          <p className="rounded-sm border border-dashed border-ink/20 px-6 py-16 text-center text-ink/55">
+          <p className="border border-dashed border-navy/20 px-6 py-16 text-center text-charcoal/55">
             No stories here yet. Check back soon.
           </p>
         )}
@@ -119,12 +115,12 @@ export default function Category({ slug: slugProp }) {
       </section>
 
       {others.length > 0 && (
-        <section className="mx-auto max-w-6xl px-6 pb-20 pt-8">
+        <section className="mx-auto max-w-7xl px-6 pb-20 pt-8">
           <SectionTitle kicker="Keep reading" title="More Stories" />
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((a, i) => (
               <Reveal key={a.id} delay={(i % 3) * 0.08}>
-                <ArticleCard article={a} />
+                <ArticleCard article={a} index={i} />
               </Reveal>
             ))}
           </div>

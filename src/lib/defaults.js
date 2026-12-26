@@ -38,6 +38,7 @@ export const defaultSettings = {
       '<p>I am a digital content and copywriter experienced in sports media, SEO, web content and lead-generation-focused copy.</p>',
     image_url: '',
   },
+  editorial: {},
 }
 
 function isPlainObject(value) {

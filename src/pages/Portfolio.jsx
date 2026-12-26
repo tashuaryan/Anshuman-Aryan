@@ -1,10 +1,10 @@
-import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { usePortfolio } from '../hooks/usePortfolio'
 import { useSettings } from '../hooks/useSettings'
 import { useSEO } from '../hooks/useSEO'
 import Reveal from '../components/Reveal'
 import SectionTitle from '../components/SectionTitle'
+import { ArrowButton, Eyebrow } from '../components/editorial/EditorialUI'
 import { PageLoader } from '../components/Loading'
 import { excerpt } from '../lib/utils'
 
@@ -38,23 +38,16 @@ export default function Portfolio() {
     <>
       {/* INTRO */}
       <section className="mx-auto max-w-6xl px-6 pb-12 pt-16 md:pt-20">
-        <p className="font-display text-lg italic text-accent">The work behind the words</p>
-        <h1 className="mt-2 font-display text-6xl uppercase tracking-wide md:text-7xl">Portfolio</h1>
-        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70">{bio}</p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            to="/about"
-            className="bg-ink px-6 py-3 text-xs uppercase tracking-[0.2em] text-paper transition-colors hover:bg-accent"
-          >
-            More about me
-          </Link>
+        <Eyebrow>The work behind the words</Eyebrow>
+        <h1 className="mt-4 font-display text-5xl font-medium leading-[1.02] tracking-tight md:text-7xl">Portfolio</h1>
+        <div className="mt-6 h-px w-14 bg-royal/60" aria-hidden="true" />
+        <p className="mt-6 max-w-2xl text-[16px] leading-relaxed text-charcoal/75">{bio}</p>
+        <div className="mt-8 flex flex-wrap items-center gap-4">
+          <ArrowButton to="/about">More about me</ArrowButton>
           {settings.contact?.email && (
-            <a
-              href={`mailto:${settings.contact.email}`}
-              className="border border-ink/20 px-6 py-3 text-xs uppercase tracking-[0.2em] transition-colors hover:border-accent hover:text-accent"
-            >
+            <ArrowButton href={`mailto:${settings.contact.email}`} variant="outline">
               Get in touch
-            </a>
+            </ArrowButton>
           )}
         </div>
       </section>
